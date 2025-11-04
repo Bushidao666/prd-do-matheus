@@ -1,0 +1,293 @@
+{
+  "subagent": "backend-ledger-points",
+  "timestamp": "2025-11-01T23:00:00Z",
+  "total_files_analyzed": 8,
+  "total_findings": 23,
+  "summary": {
+    "critical": 5,
+    "high": 7,
+    "medium": 8,
+    "low": 3
+  },
+  "layer_1_static_analysis": {
+    "findings": [
+      {
+        "type": "type_mismatch",
+        "severity": "medium",
+        "file": "apps/api/prisma/schema.prisma:59-63",
+        "description": "LedgerEntryType enum mismatch - Schema defines EARN, REDEEM, ADJUSTMENT but code uses CREDIT, DEBIT, REVERSAL",
+        "suggestion": "Update schema or code to align. Schema has EARN/REDEEM/ADJUSTMENT, but ledger-class.ts uses CREDIT/DEBIT/REVERSAL which don't exist in the enum",
+        "impact": "Runtime errors when creating ledger entries with incompatible types"
+      },
+      {
+        "type": "type_error",
+        "severity": "high",
+        "file": "apps/api/src/services/ledger/ledger-class.ts:35-42",
+        "description": "Type validation logic assumes DEBIT/CREDIT types but schema only defines EARN/REDEEM/ADJUSTMENT",
+        "suggestion": "Either update Prisma schema to include DEBIT, CREDIT, REVERSAL types OR refactor code to use EARN/REDEEM/ADJUSTMENT",
+        "impact": "Type errors at runtime when Prisma client validates enum values"
+      },
+      {
+        "type": "import_error",
+        "severity": "low",
+        "file": "apps/api/src/services/redemptions/redemptions.service.ts:1",
+        "description": "Heavy import of entire PrismaClient when only types are needed in most places",
+        "suggestion": "Import only types where possible to reduce bundle size"
+      }
+    ],
+    "status": "completed"
+  },
+  "layer_2_business_logic": {
+    "findings": [
+      {
+        "type": "race_condition",
+        "severity": "critical",
+        "file": "apps/api/src/services/redemptions/redemptions.service.ts:78-95",
+        "cwe_id": "CWE-362",
+        "description": "CRITICAL RACE CONDITION: Balance check happens OUTSIDE transaction in createRedemption(). Two concurrent redemption requests can both pass balance check and overdraw account.",
+        "impact": "Double-spend vulnerability. User with 100 points can make 2 concurrent requests for 80 points each. Both will pass balance check (line 78-94), both will be approved, resulting in -60 points balance.",
+        "exploit_scenario": "1. User has 100 points\n2. User sends 2 simultaneous POST /api/redemptions requests for rewards costing 80 points each\n3. Both requests read balance=100 (line 87)\n4. Both pass balance check (line 91)\n5. Both enter transaction (line 98)\n6. Both deduct 80 points\n7. Final balance: 100 - 80 - 80 = -60 points",
+        "fix": "Move balance check INSIDE transaction OR use SELECT FOR UPDATE on ledger entries to lock user's balance during redemption",
+        "code_snippet": "// Current (UNSAFE):\nconst balance = entries.reduce((sum, entry) => sum + entry.points, 0);\nif (balance < totalPoints) { throw new BadRequestError(...); }\n// Transaction starts AFTER balance check\nconst result = await this.prisma.$transaction(async (tx) => { ... });\n\n// Fix: Move balance check inside transaction\nconst result = await this.prisma.$transaction(async (tx) => {\n  const entries = await tx.ledgerEntry.findMany({ where: { userId } });\n  const balance = entries.reduce((sum, entry) => sum + entry.points, 0);\n  if (balance < totalPoints) throw new BadRequestError(...);\n  // ... rest of redemption logic\n});"
+      },
+      {
+        "type": "race_condition",
+        "severity": "critical",
+        "file": "apps/api/src/services/redemptions/redemptions.service.ts:68-71",
+        "cwe_id": "CWE-362",
+        "description": "CRITICAL RACE CONDITION: Stock check happens OUTSIDE transaction. Two users can redeem last item simultaneously.",
+        "impact": "Stock oversell vulnerability. Reward with stock=1 can be redeemed by 2 users concurrently. Both check stock before transaction, both proceed, stock goes negative.",
+        "exploit_scenario": "1. Reward has stock=1\n2. User A and User B simultaneously request redemption\n3. Both read stock=1 (line 69)\n4. Both pass stock check (line 69)\n5. Both decrement stock in transaction (line 146-151)\n6. Final stock: 1 - 1 - 1 = -1",
+        "fix": "Move stock check inside transaction OR use row-level locking: SELECT ... FOR UPDATE on reward before decrementing stock",
+        "code_snippet": "// Current (UNSAFE):\nif (reward.stock !== null && reward.stock < quantity) {\n  throw new BadRequestError('Insufficient stock available');\n}\n// Transaction starts later\n\n// Fix: Lock reward row inside transaction\nconst result = await this.prisma.$transaction(async (tx) => {\n  const reward = await tx.reward.findUnique({\n    where: { id: rewardId },\n    // Add row lock to prevent concurrent updates\n  });\n  if (reward.stock !== null && reward.stock < quantity) {\n    throw new BadRequestError('Insufficient stock');\n  }\n  await tx.reward.update({ where: { id: rewardId }, data: { stock: { decrement: quantity } } });\n});"
+      },
+      {
+        "type": "data_integrity",
+        "severity": "critical",
+        "file": "apps/api/src/services/ledger/ledger-class.ts:175-189",
+        "description": "CRITICAL: debitPoints() checks balance but NOT inside transaction. Race condition allows negative balance.",
+        "impact": "User can go into negative balance by making concurrent debit requests. Balance check (line 176) is separate from ledger entry creation (line 181-188).",
+        "exploit_scenario": "1. User has 100 points\n2. Makes 3 concurrent redemptions for 50 points each\n3. All 3 read balance=100 and pass check\n4. All 3 create debit entries of -50\n5. Final balance: -50",
+        "fix": "Implement transaction isolation with balance recalculation inside transaction or use database constraints to prevent negative balances",
+        "code_snippet": "// Current unsafe code:\nconst balance = await this.getUserBalance(userId); // OUTSIDE transaction\nif (balance.balance < points) { throw new Error('Insufficient balance'); }\nreturn this.createEntry({ ... }); // SEPARATE transaction\n\n// Fix: Single atomic transaction\nasync debitPoints(userId, points, description, redemptionId?, metadata?) {\n  return await this.prisma.$transaction(async (tx) => {\n    const result = await tx.ledgerEntry.aggregate({ where: { userId }, _sum: { points: true } });\n    const balance = result._sum.points || 0;\n    if (balance < points) throw new Error('Insufficient balance');\n    return tx.ledgerEntry.create({ data: { ... } });\n  });\n}"
+      },
+      {
+        "type": "logic_bug",
+        "severity": "high",
+        "file": "apps/api/src/services/ledger/ledger.service.ts:114-128",
+        "description": "manualAdjust() allows zero deltaPoints to be blocked but doesn't validate negative balance result",
+        "impact": "Admin can adjust user balance to negative values without any constraint or validation",
+        "exploit_scenario": "User has 100 points, admin creates manual adjustment of -200 points, user balance becomes -100",
+        "fix": "Add validation to prevent negative balance after adjustment OR add database constraint",
+        "code_snippet": "// Add before creating entry:\nconst currentBalance = await getBalance({ userId: input.userId });\nconst newBalance = currentBalance.balance + input.deltaPoints;\nif (newBalance < 0 && !force) {\n  throw new BadRequestError(`Adjustment would result in negative balance: ${newBalance}`);\n}"
+      },
+      {
+        "type": "race_condition",
+        "severity": "high",
+        "file": "apps/api/src/services/redemptions/redemptions.service.ts:972-1041",
+        "description": "rejectRedemption() refunds points in transaction but balance recalculation happens AFTER transaction completes",
+        "impact": "Race condition window between transaction commit and balance query (line 1043). Balance shown in audit log may be inaccurate if concurrent ledger activity occurs.",
+        "fix": "Calculate new balance inside transaction before commit",
+        "code_snippet": "// Move line 1043 inside transaction:\nconst result = await prisma.$transaction(async (tx) => {\n  // ... existing refund logic ...\n  const { balance: newBalance } = await getBalance({ userId: redemption.userId });\n  return { redemption: updatedRedemption, newBalance };\n});\n// Use result.newBalance instead of querying again"
+      },
+      {
+        "type": "missing_transaction",
+        "severity": "high",
+        "file": "apps/api/src/services/ledger/ledger.service.ts:114-155",
+        "description": "manualAdjust creates ledger entry and calculates balance in separate operations without transaction wrapper",
+        "impact": "If balance calculation fails after entry creation, entry is created but response doesn't include accurate balance. Inconsistent state.",
+        "fix": "Wrap both operations in $transaction"
+      },
+      {
+        "type": "business_logic_error",
+        "severity": "medium",
+        "file": "apps/api/src/services/redemptions/redemptions.service.ts:488-682",
+        "description": "Duplicate implementation of createRedemption - class method AND standalone function with slightly different logic",
+        "impact": "Code duplication leads to maintenance issues. Class method uses ledgerService.debitPoints (line 114-125) while function version creates ledger entry directly (line 612-626). Inconsistent behavior.",
+        "fix": "Remove duplicate or clearly document which should be used in which context"
+      }
+    ],
+    "gemini_workers_spawned": 1,
+    "status": "completed"
+  },
+  "layer_3_integration": {
+    "findings": [
+      {
+        "type": "contract_mismatch",
+        "severity": "high",
+        "file": "apps/api/src/services/ledger/ledger-class.ts vs api-contracts.json:292",
+        "description": "API contract expects LedgerEntryType to be 'EARN|REDEEM|ADJUSTMENT' but ledger-class.ts uses 'CREDIT|DEBIT|REVERSAL'",
+        "expected": "LedgerEntryType enum values: EARN, REDEEM, ADJUSTMENT (from Prisma schema)",
+        "actual": "Code uses: CREDIT, DEBIT, REVERSAL (lines 35, 40, 155, 164, 184, 319)",
+        "fix": "Update ledger-class.ts to use correct enum values OR update Prisma schema to match code. Recommend updating code to match schema.",
+        "impact": "Runtime errors when frontend/API consumers expect EARN/REDEEM but receive CREDIT/DEBIT"
+      },
+      {
+        "type": "type_safety",
+        "severity": "medium",
+        "file": "apps/api/src/services/redemptions/redemptions.service.ts:64,272,349,372,446,467",
+        "description": "Multiple string literal comparisons with RedemptionStatus enum instead of using enum values",
+        "expected": "RedemptionStatus.ACTIVE, RedemptionStatus.COMPLETED, etc.",
+        "actual": "Using string literals 'ACTIVE', 'COMPLETED', 'PENDING', 'CANCELLED'",
+        "fix": "Replace all string literals with proper enum imports",
+        "impact": "Type safety bypassed, refactoring issues, potential runtime bugs if enum values change"
+      },
+      {
+        "type": "missing_index",
+        "severity": "medium",
+        "file": "apps/api/prisma/schema.prisma:198-221",
+        "description": "LedgerEntry table lacks composite index on (userId, type) which is frequently queried together",
+        "expected": "@@index([userId, type]) for queries filtering by both user and entry type",
+        "actual": "Only single-column index on userId (line 217)",
+        "fix": "Add: @@index([userId, type])",
+        "impact": "Slow queries when filtering ledger by user and type, especially as ledger grows"
+      },
+      {
+        "type": "missing_constraint",
+        "severity": "medium",
+        "file": "apps/api/prisma/schema.prisma:145-164",
+        "description": "Reward.stock allows negative values - no database constraint to prevent overselling",
+        "expected": "Stock should have CHECK constraint >= 0 or application-level validation",
+        "actual": "stock Int? with no constraints",
+        "fix": "Add validation in application OR use database CHECK constraint (if PostgreSQL supports)",
+        "impact": "Stock can go negative due to race conditions, causing data integrity issues"
+      },
+      {
+        "type": "performance_issue",
+        "severity": "medium",
+        "file": "apps/api/src/services/ledger/ledger-class.ts:261-269",
+        "description": "getBalanceSummary() queries balances in a loop (N+1 query pattern)",
+        "expected": "Single aggregated query to fetch all balances at once",
+        "actual": "Loop calling getUserBalance() for each userId (line 264-267)",
+        "fix": "Use single groupBy query: prisma.ledgerEntry.groupBy({ by: ['userId'], where: { userId: { in: userIds } }, _sum: { points: true } })",
+        "impact": "Performance degrades linearly with number of users. 100 users = 100 queries instead of 1."
+      },
+      {
+        "type": "missing_test_coverage",
+        "severity": "low",
+        "file": "apps/api/tests/services/ledger.test.ts",
+        "description": "Tests exist for ledger service but no concurrency/race condition tests",
+        "expected": "Tests simulating concurrent redemptions, concurrent balance checks, stress tests",
+        "actual": "Only sequential unit tests with mocks",
+        "fix": "Add integration tests with actual database to test race conditions",
+        "impact": "Race conditions won't be caught by existing test suite"
+      }
+    ],
+    "status": "completed"
+  },
+  "top_priorities": [
+    {
+      "rank": 1,
+      "severity": "critical",
+      "category": "race_condition",
+      "title": "DOUBLE-SPEND: Balance check outside transaction in redemption",
+      "file": "apps/api/src/services/redemptions/redemptions.service.ts:78-95",
+      "cwe": "CWE-362 (Concurrent Execution using Shared Resource with Improper Synchronization)",
+      "description": "Balance verification happens BEFORE transaction begins. Two concurrent redemption requests can both pass balance check and overdraw the account. This is a critical financial integrity issue.",
+      "reproduce": "1. User with 100 points\n2. Send 2 concurrent POST /api/redemptions for 80-point rewards\n3. Both pass balance check\n4. Both deduct points in transaction\n5. Result: -60 points balance",
+      "fix": "Move balance check inside transaction OR use SELECT FOR UPDATE to lock user ledger entries during balance calculation. Ensure balance check and debit are atomic.",
+      "estimated_effort": "Medium - Requires transaction refactoring",
+      "business_impact": "HIGH - Users can redeem more points than they have, causing negative balances and financial loss"
+    },
+    {
+      "rank": 2,
+      "severity": "critical",
+      "category": "race_condition",
+      "title": "STOCK OVERSELL: Stock check outside transaction",
+      "file": "apps/api/src/services/redemptions/redemptions.service.ts:68-71",
+      "cwe": "CWE-362",
+      "description": "Stock availability check happens BEFORE transaction. Multiple users can redeem last item simultaneously, causing negative stock.",
+      "reproduce": "1. Reward with stock=1\n2. Two users send concurrent redemption requests\n3. Both read stock=1 before transaction\n4. Both decrement stock in transaction\n5. Result: stock=-1",
+      "fix": "Use row-level locking with SELECT FOR UPDATE on reward table before stock check, or move stock validation inside transaction with proper locking.",
+      "estimated_effort": "Medium",
+      "business_impact": "HIGH - Partners may have to fulfill more redemptions than inventory available"
+    },
+    {
+      "rank": 3,
+      "severity": "critical",
+      "category": "race_condition",
+      "title": "NEGATIVE BALANCE: debitPoints balance check outside transaction",
+      "file": "apps/api/src/services/ledger/ledger-class.ts:175-189",
+      "cwe": "CWE-362",
+      "description": "debitPoints() checks balance separately from creating the debit entry. Concurrent debits can all pass balance check and drive balance negative.",
+      "reproduce": "1. User with 100 points\n2. 3 concurrent debit operations for 50 points each\n3. All read balance=100\n4. All create -50 point entries\n5. Result: -50 balance",
+      "fix": "Wrap balance check and ledger entry creation in single transaction. Consider adding database constraint to prevent negative balances.",
+      "estimated_effort": "Medium",
+      "business_impact": "HIGH - Breaks fundamental rule that users cannot have negative point balances"
+    },
+    {
+      "rank": 4,
+      "severity": "high",
+      "category": "type_mismatch",
+      "title": "LedgerEntryType enum mismatch between schema and code",
+      "file": "apps/api/prisma/schema.prisma:59-63 vs apps/api/src/services/ledger/ledger-class.ts",
+      "description": "Prisma schema defines LedgerEntryType as EARN|REDEEM|ADJUSTMENT but code uses CREDIT|DEBIT|REVERSAL. This causes runtime errors when creating ledger entries.",
+      "reproduce": "Call ledgerService.creditPoints() - it tries to create entry with type='CREDIT' which doesn't exist in enum",
+      "fix": "Option 1 (RECOMMENDED): Update code to use EARN/REDEEM/ADJUSTMENT to match schema.\nOption 2: Update Prisma schema enum to include CREDIT, DEBIT, REVERSAL types.",
+      "estimated_effort": "Small - Find/replace enum values in code",
+      "business_impact": "CRITICAL - Core ledger functionality is broken, all point operations fail with type validation errors"
+    },
+    {
+      "rank": 5,
+      "severity": "high",
+      "category": "data_integrity",
+      "title": "Missing validation for negative balance in manual adjustments",
+      "file": "apps/api/src/services/ledger/ledger.service.ts:97-155",
+      "description": "manualAdjust() blocks deltaPoints=0 but allows admins to create adjustments that result in negative user balances without any validation or warning.",
+      "reproduce": "1. User has 100 points\n2. Admin calls POST /api/ledger/manual-adjust with deltaPoints=-200\n3. User balance becomes -100 with no error or warning",
+      "fix": "Add pre-check: calculate new balance, warn/block if it would go negative (unless admin force flag is set). Add database CHECK constraint as safety net.",
+      "estimated_effort": "Small",
+      "business_impact": "MEDIUM - Admins can accidentally create invalid negative balances through manual adjustments"
+    }
+  ],
+  "recommendations": [
+    "URGENT: Implement database-level CHECK constraint on ledger balance aggregates to prevent negative balances as safety net",
+    "URGENT: Add integration tests specifically for concurrent redemptions and race conditions",
+    "HIGH: Move all balance/stock validations inside transactions with proper row locking",
+    "HIGH: Align LedgerEntryType enum between Prisma schema and code - use EARN/REDEEM/ADJUSTMENT consistently",
+    "MEDIUM: Add composite index on LedgerEntry(userId, type) for performance",
+    "MEDIUM: Eliminate duplicate createRedemption implementations - standardize on one approach",
+    "MEDIUM: Refactor getBalanceSummary to use single aggregated query instead of N+1 pattern",
+    "LOW: Add Prisma middleware to log all ledger operations for audit trail",
+    "LOW: Consider implementing optimistic locking or version fields on critical resources (Reward stock, User balance)",
+    "CONSIDER: Implement event sourcing pattern for ledger to make all balance operations truly append-only and auditable"
+  ],
+  "critical_paths_requiring_immediate_attention": [
+    {
+      "path": "Redemption Flow",
+      "files": [
+        "apps/api/src/services/redemptions/redemptions.service.ts",
+        "apps/api/src/routes/redemptions/index.ts"
+      ],
+      "issues": [
+        "Race condition in balance check",
+        "Race condition in stock check",
+        "Multiple transaction boundaries without proper locking"
+      ],
+      "priority": "CRITICAL - Financial integrity at risk"
+    },
+    {
+      "path": "Points Debit/Credit Operations",
+      "files": [
+        "apps/api/src/services/ledger/ledger-class.ts",
+        "apps/api/src/services/ledger/ledger.service.ts"
+      ],
+      "issues": [
+        "Type enum mismatch (CRITICAL - breaks all operations)",
+        "Race conditions in debitPoints",
+        "Missing transaction boundaries"
+      ],
+      "priority": "CRITICAL - Core ledger operations broken"
+    }
+  ],
+  "security_score": {
+    "overall": "C-",
+    "categories": {
+      "concurrency_safety": "F - Multiple critical race conditions",
+      "data_integrity": "D - Negative balances possible, stock overselling",
+      "type_safety": "D - Enum mismatch breaks core functionality",
+      "transaction_handling": "C - Transactions used but validation outside transaction boundaries",
+      "input_validation": "B - Good validation but missing negative balance checks"
+    }
+  }
+}

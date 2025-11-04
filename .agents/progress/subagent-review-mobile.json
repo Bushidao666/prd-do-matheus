@@ -1,0 +1,11 @@
+{
+  "agent": "subagent-review-mobile",
+  "status": "running",
+  "pid": 43423,
+  "log_file": ".agents/logs/subagent-review-mobile.log",
+  "prompt_file": "prompts/subagents/review-mobile.md",
+  "args": "-y --model gemini-2.5-pro",
+  "timeout_ms": 1800000,
+  "started_at": "2025-11-01T23:52:16-03:00",
+  "last_updated": "2025-11-01T23:52:16-03:00"
+}

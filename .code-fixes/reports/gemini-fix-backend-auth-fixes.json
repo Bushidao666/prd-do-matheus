@@ -1,0 +1,15 @@
+{"worker":"gemini-fix-backend-auth","timestamp":"2025-11-01T23:39:40-03:00","fixes":[
+{"issue":"P0-1-rate-limiting","status":"queued","timestamp":"2025-11-01T23:39:40-03:00"},
+{"issue":"P0-2-cors-wildcard","status":"queued","timestamp":"2025-11-01T23:39:40-03:00"},
+{"issue":"P0-3-jwt-secret-default","status":"queued","timestamp":"2025-11-01T23:39:40-03:00"},
+{"issue":"P0-4-session-storage","status":"queued","timestamp":"2025-11-01T23:39:40-03:00"},
+{"issue":"P1-5-custom-jwt","status":"queued","timestamp":"2025-11-01T23:39:40-03:00"},
+{"issue":"P1-6-bcrypt-rounds","status":"queued","timestamp":"2025-11-01T23:39:40-03:00"},
+{"issue":"P1-7-password-reset-token","status":"queued","timestamp":"2025-11-01T23:39:40-03:00"},
+{"issue":"P1-8-dev-secrets","status":"queued","timestamp":"2025-11-01T23:39:40-03:00"},
+{"issue":"P1-9-auto-login","status":"queued","timestamp":"2025-11-01T23:39:40-03:00"},
+{"issue":"P2-10-user-status-cache","status":"queued","timestamp":"2025-11-01T23:39:40-03:00"},
+{"issue":"P2-11-password-validation","status":"queued","timestamp":"2025-11-01T23:39:40-03:00"},
+{"issue":"P2-12-cookie-expiration","status":"queued","timestamp":"2025-11-01T23:39:40-03:00"},
+{"issue":"P3-13-type-assertions","status":"queued","timestamp":"2025-11-01T23:39:40-03:00"},
+{"issue":"P3-14-unused-imports","status":"queued","timestamp":"2025-11-01T23:39:40-03:00"}]}

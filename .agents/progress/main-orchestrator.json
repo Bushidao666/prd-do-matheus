@@ -1,0 +1,7 @@
+{
+  "agent": "main-orchestrator",
+  "status": "initializing",
+  "phase": "setup",
+  "started_at": "$(date -Iseconds)",
+  "last_updated": "$(date -Iseconds)"
+}

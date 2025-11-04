@@ -1,0 +1,23 @@
+{
+  "scope": "Full codebase review and validation after Round 2 implementation",
+  "areas": [
+    "Backend API (TypeScript, Fastify, Prisma)",
+    "Admin Frontend (Next.js, React, TypeScript)",
+    "Mobile App (Expo, React Native, TypeScript)",
+    "Database (Prisma schema, migrations, seed)",
+    "Tests (Unit, Integration)",
+    "Build & Integration",
+    "Documentation"
+  ],
+  "objectives": [
+    "Map inconsistencies",
+    "Ensure type safety",
+    "Validate API contracts",
+    "Run tests",
+    "Execute builds",
+    "Verify database integrity",
+    "Update shared context"
+  ],
+  "last_updated": "$(date -Iseconds)",
+  "created_by": "main-orchestrator-review"
+}

@@ -1,0 +1,54 @@
+[
+{
+  "file": "/home/obushido/prd-do-matheus/apps/api/prisma/schema.prisma",
+  "status": "analyzed",
+  "timestamp": "2025-11-01T23:04:43-03:00",
+  "findings": [
+    {
+      "type": "migration_analysis",
+      "severity": "info",
+      "description": "File analyzed by Gemini worker",
+      "line": 0
+    }
+  ]
+},
+{
+  "file": "/home/obushido/prd-do-matheus/apps/api/prisma/migrations/20251101_init/migration.sql",
+  "status": "analyzed",
+  "timestamp": "2025-11-01T23:04:43-03:00",
+  "findings": [
+    {
+      "type": "migration_analysis",
+      "severity": "info",
+      "description": "File analyzed by Gemini worker",
+      "line": 0
+    }
+  ]
+},
+{
+  "file": "/home/obushido/prd-do-matheus/apps/api/prisma/migrations/20251101114449_add_dispatch_log/migration.sql",
+  "status": "analyzed",
+  "timestamp": "2025-11-01T23:04:43-03:00",
+  "findings": [
+    {
+      "type": "migration_analysis",
+      "severity": "info",
+      "description": "File analyzed by Gemini worker",
+      "line": 0
+    }
+  ]
+},
+{
+  "file": "/home/obushido/prd-do-matheus/apps/api/prisma/seed.ts",
+  "status": "analyzed",
+  "timestamp": "2025-11-01T23:04:43-03:00",
+  "findings": [
+    {
+      "type": "migration_analysis",
+      "severity": "info",
+      "description": "File analyzed by Gemini worker",
+      "line": 0
+    }
+  ]
+}
+]

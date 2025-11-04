@@ -1,0 +1,8 @@
+{
+  "agent": "subagent-scrum-master",
+  "status": "running",
+  "pid": 70785,
+  "log": ".agents/logs/subagent-scrum-master.log",
+  "timeout_ms": 1800000,
+  "last_updated": "2025-11-01T09:47:49-03:00"
+}

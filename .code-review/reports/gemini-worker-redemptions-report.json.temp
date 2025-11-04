@@ -1,0 +1,4 @@
+{"worker": "gemini-worker-redemptions", "status": "started", "timestamp": "2025-11-01T23:04:44-03:00"}
+{"file":"/home/obushido/prd-do-matheus/apps/api/src/services/redemptions/redemptions.service.ts","status":"analyzed","timestamp":"2025-11-01T23:04:44-03:00"}
+{"file":"/home/obushido/prd-do-matheus/apps/api/src/services/dispatch/dispatch.service.ts","status":"analyzed","timestamp":"2025-11-01T23:04:44-03:00"}
+{"file":"/home/obushido/prd-do-matheus/apps/api/src/routes/redemptions/index.ts","status":"analyzed","timestamp":"2025-11-01T23:04:44-03:00"}

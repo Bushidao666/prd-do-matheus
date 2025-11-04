@@ -1,0 +1,296 @@
+{
+  "subagent": "backend-auth-security",
+  "timestamp": "2025-11-01T23:05:00Z",
+  "total_files_analyzed": 11,
+  "total_findings": 14,
+  "summary": {
+    "critical": 4,
+    "high": 5,
+    "medium": 3,
+    "low": 2
+  },
+  "layer_1_static_analysis": {
+    "findings": [
+      {
+        "type": "config_error",
+        "severity": "critical",
+        "file": "apps/api/src/env.ts:11",
+        "description": "JWT_SECRET has insecure default value 'change-me'",
+        "suggestion": "Remove default value and make JWT_SECRET required. The application should fail to start if JWT_SECRET is not set in production.",
+        "code_snippet": "JWT_SECRET: z.string().min(1, 'JWT_SECRET is required').default('change-me')"
+      },
+      {
+        "type": "config_error",
+        "severity": "high",
+        "file": "apps/api/.env:5-6",
+        "description": "Development secrets committed to repository with weak values",
+        "suggestion": "Ensure .env is in .gitignore. Use strong random secrets even in development. Consider using .env.example instead.",
+        "code_snippet": "JWT_SECRET=\"dev-secret-change-in-production\"\nJWT_REFRESH_SECRET=\"dev-refresh-secret-change-in-production\""
+      },
+      {
+        "type": "type_error",
+        "severity": "low",
+        "file": "apps/api/src/middleware/auth.ts:56",
+        "description": "Unnecessary type assertion 'as UserRole' - role is already typed from Prisma",
+        "suggestion": "Remove 'as UserRole' cast since user.role is already correctly typed.",
+        "code_snippet": "role: user.role as UserRole"
+      },
+      {
+        "type": "import_error",
+        "severity": "low",
+        "file": "apps/api/src/services/auth.ts:2",
+        "description": "Unused import: JWT_REFRESH_SECRET is defined in .env but never used in code",
+        "suggestion": "Either remove JWT_REFRESH_SECRET from .env or implement separate refresh token signing (currently using sha256 hash instead of JWT).",
+        "code_snippet": "JWT_REFRESH_SECRET in .env but not used"
+      }
+    ],
+    "status": "completed"
+  },
+  "layer_2_business_logic": {
+    "findings": [
+      {
+        "type": "security_vuln",
+        "severity": "critical",
+        "file": "apps/api/src/routes/auth/index.ts:49-60",
+        "cwe_id": "CWE-307",
+        "description": "Missing rate limiting on authentication endpoints (login, register, forgot-password)",
+        "impact": "Allows brute-force attacks, credential stuffing, and enumeration attacks. Attackers can make unlimited login attempts.",
+        "exploit_scenario": "Attacker uses automated tools to try thousands of password combinations per minute against user accounts without any throttling.",
+        "fix": "Implement rate limiting middleware using @fastify/rate-limit. Suggested: 5 attempts per 15 minutes for login, 3 attempts per hour for password reset.",
+        "code_snippet": "app.post('/login', async (request, reply) => {\n  // No rate limiting!\n  const body = loginSchema.parse(request.body);\n  const result = await authService.login(body);\n  return reply.status(200).send(result);\n});"
+      },
+      {
+        "type": "security_vuln",
+        "severity": "critical",
+        "file": "apps/api/src/app.ts:33-35",
+        "cwe_id": "CWE-352",
+        "description": "Missing CSRF protection - CORS is set to 'origin: true' which allows all origins",
+        "impact": "Cross-Site Request Forgery attacks possible. Any website can make authenticated requests to the API on behalf of logged-in users.",
+        "exploit_scenario": "Malicious website tricks logged-in user into making unwanted redemptions or changing account settings via CSRF.",
+        "fix": "Configure CORS with specific allowed origins. For production, use whitelist: origin: ['https://admin.yourapp.com']. Consider implementing CSRF tokens for state-changing operations.",
+        "code_snippet": "await app.register(cors, {\n  origin: true  // DANGEROUS - allows all origins!\n});"
+      },
+      {
+        "type": "security_vuln",
+        "severity": "high",
+        "file": "apps/api/src/services/auth/jwt.ts:59",
+        "description": "Custom JWT implementation instead of using battle-tested library like jsonwebtoken",
+        "impact": "Higher risk of security vulnerabilities in token signing/verification. Custom crypto is error-prone.",
+        "exploit_scenario": "Subtle bugs in custom JWT implementation could lead to signature bypass or token forgery.",
+        "fix": "Replace custom JWT implementation with 'jsonwebtoken' library (industry standard). Benefits: better tested, supports RS256, easier to audit.",
+        "code_snippet": "// Custom implementation of JWT signing\nconst signature = createSignature(encodedHeader, encodedPayload, env.JWT_SECRET);"
+      },
+      {
+        "type": "security_vuln",
+        "severity": "high",
+        "file": "apps/api/src/services/auth/password.ts:3",
+        "description": "bcrypt SALT_ROUNDS set to 10 - below current OWASP recommendation of 12-14 rounds",
+        "impact": "Weaker password hashing makes brute-force attacks on password hashes faster if database is compromised.",
+        "exploit_scenario": "If database is leaked, attackers can crack weak passwords faster with only 10 rounds (2^10 iterations).",
+        "fix": "Increase SALT_ROUNDS to 12 or 14. This is a backward-compatible change (existing hashes still work, new hashes use higher rounds).",
+        "code_snippet": "const SALT_ROUNDS = 10;  // Should be 12-14 per OWASP"
+      },
+      {
+        "type": "logic_bug",
+        "severity": "high",
+        "file": "apps/api/src/services/auth/auth.service.ts:170",
+        "description": "Auto-login after registration passes plaintext password - violates security best practice",
+        "impact": "Password temporarily exists in memory multiple times, increasing risk of exposure via memory dumps or logging.",
+        "exploit_scenario": "If error logging accidentally logs the request object, plaintext password could be exposed in logs.",
+        "fix": "After registration, require user to manually login instead of auto-login. Or store the hashed password to avoid re-hashing.",
+        "code_snippet": "// Auto-login after registration\nreturn login({ email: user.email, password: input.password });"
+      },
+      {
+        "type": "security_vuln",
+        "severity": "medium",
+        "file": "apps/api/src/services/auth/auth.service.ts:380-381",
+        "description": "Password reset uses 6-digit numeric code - only 1 million combinations, susceptible to brute force",
+        "impact": "Attackers can brute-force password reset codes in ~500K attempts on average.",
+        "exploit_scenario": "Attacker requests password reset for victim, then tries all 000000-999999 codes. Without rate limiting, this takes minutes.",
+        "fix": "Use crypto.randomBytes(32).toString('hex') for 256-bit random token instead of 6 digits. Or implement aggressive rate limiting (3 attempts max).",
+        "code_snippet": "const resetToken = crypto.randomInt(100000, 999999).toString();  // Only 1M combinations!"
+      },
+      {
+        "type": "logic_bug",
+        "severity": "medium",
+        "file": "apps/api/src/middleware/auth.ts:33-43",
+        "description": "Database query on every request for token validation - performance issue",
+        "impact": "High database load on auth-heavy endpoints. Every API request requires User table lookup.",
+        "exploit_scenario": "Under high traffic, database becomes bottleneck. DDoS attack on authenticated endpoints causes database overload.",
+        "fix": "Implement short-lived caching (Redis) for user status checks. Or include user status in JWT payload (requires token refresh on status change).",
+        "code_snippet": "const user = await prisma.user.findUnique({\n  where: { id: payload.userId },\n  // This runs on EVERY authenticated request\n});"
+      },
+      {
+        "type": "data_issue",
+        "severity": "medium",
+        "file": "apps/api/src/services/auth/auth.service.ts:458-461",
+        "description": "Weak password validation - only checks minimum length of 6 characters",
+        "impact": "Users can create weak passwords like '123456' or 'password', making accounts vulnerable.",
+        "exploit_scenario": "Attacker uses common password dictionary to crack user accounts even with bcrypt.",
+        "fix": "Implement stronger password policy: min 8 chars, require mix of uppercase, lowercase, numbers. Consider using zxcvbn library for password strength estimation.",
+        "code_snippet": "if (input.newPassword.length < 6) {\n  throw new BadRequestError('Password must be at least 6 characters long');\n}"
+      },
+      {
+        "type": "security_vuln",
+        "severity": "high",
+        "file": "apps/admin/lib/auth/session.ts:14-16",
+        "description": "Session tokens stored in base64url encoding without encryption or signing",
+        "impact": "Tokens can be decoded and modified client-side. Attacker can tamper with session data (user ID, role, etc.).",
+        "exploit_scenario": "Attacker decodes session cookie, changes role from 'MEMBER' to 'ADMIN', re-encodes, and gains admin access.",
+        "fix": "Use signed cookies (HMAC) or encrypted cookies (AES). Consider using 'iron-session' library for secure session handling.",
+        "code_snippet": "function encode(session: AuthSession): string {\n  return Buffer.from(JSON.stringify(session), \"utf8\").toString(\"base64url\");\n  // NO ENCRYPTION OR SIGNING!\n}"
+      }
+    ],
+    "gemini_workers_spawned": 1,
+    "status": "completed"
+  },
+  "layer_3_integration": {
+    "findings": [
+      {
+        "type": "integration_break",
+        "severity": "critical",
+        "file": "apps/admin/lib/auth/session.ts",
+        "files": [
+          "apps/admin/lib/auth/session.ts:85-88",
+          "apps/api/src/services/auth/jwt.ts:13"
+        ],
+        "description": "Session cookie expiration mismatch - frontend uses refreshTokenExpiresAt (7 days) but access token expires in 15 minutes",
+        "expected": "Cookie expiration should match or exceed the longest-lived token",
+        "actual": "Cookie expires after 7 days but contains access token that expires in 15 min, causing confusion",
+        "fix": "Frontend should check access token expiration and refresh proactively. Consider separate cookies for access and refresh tokens."
+      },
+      {
+        "type": "test_failure",
+        "severity": "low",
+        "file": "apps/api/tests/services/auth.test.ts",
+        "description": "Tests exist and are well-written, but missing tests for rate limiting, CSRF, and edge cases",
+        "expected": "Comprehensive security testing including rate limiting, token expiration edge cases, concurrent requests",
+        "actual": "Tests cover happy path and basic error cases but skip security-critical scenarios",
+        "fix": "Add tests for: rate limiting enforcement, CSRF token validation, concurrent login attempts, expired token handling, token refresh race conditions"
+      }
+    ],
+    "status": "completed"
+  },
+  "top_priorities": [
+    {
+      "rank": 1,
+      "severity": "critical",
+      "title": "Missing Rate Limiting on Auth Endpoints",
+      "description": "No rate limiting on /api/auth/login, /api/auth/register, /api/auth/forgot-password allowing unlimited brute-force attempts",
+      "file": "apps/api/src/routes/auth/index.ts:49-107",
+      "impact": "Enables credential stuffing, brute-force attacks, and account enumeration",
+      "fix": "Install @fastify/rate-limit and configure: login (5 req/15min), register (3 req/hour), forgot-password (3 req/hour) per IP"
+    },
+    {
+      "rank": 2,
+      "severity": "critical",
+      "title": "CORS Wildcard Allows All Origins",
+      "description": "CORS configured with 'origin: true' allows any website to make authenticated requests (CSRF vulnerability)",
+      "file": "apps/api/src/app.ts:33-35",
+      "impact": "Cross-Site Request Forgery attacks - malicious sites can perform actions on behalf of logged-in users",
+      "fix": "Replace with whitelist: origin: process.env.ALLOWED_ORIGINS?.split(',') || ['http://localhost:3000']"
+    },
+    {
+      "rank": 3,
+      "severity": "critical",
+      "title": "Insecure Session Storage - No Encryption/Signing",
+      "description": "Frontend session cookies use base64url encoding without encryption or HMAC signature, allowing client-side tampering",
+      "file": "apps/admin/lib/auth/session.ts:14-16",
+      "impact": "Attackers can decode session, modify user role from MEMBER to ADMIN, re-encode and gain unauthorized access",
+      "fix": "Migrate to iron-session or implement HMAC signing: const signature = crypto.createHmac('sha256', secret).update(encoded).digest('hex')"
+    },
+    {
+      "rank": 4,
+      "severity": "critical",
+      "title": "JWT_SECRET with Insecure Default",
+      "description": "env.ts allows JWT_SECRET to default to 'change-me' if not set, allowing production deployment with weak secret",
+      "file": "apps/api/src/env.ts:11",
+      "impact": "If deployed without setting JWT_SECRET, all tokens can be forged using known secret 'change-me'",
+      "fix": "Remove .default('change-me') and ensure application crashes on startup if JWT_SECRET is missing: z.string().min(32)"
+    },
+    {
+      "rank": 5,
+      "severity": "high",
+      "title": "Custom JWT Implementation",
+      "description": "Using custom JWT signing/verification instead of industry-standard jsonwebtoken library",
+      "file": "apps/api/src/services/auth/jwt.ts:32-91",
+      "impact": "Custom crypto increases risk of subtle security bugs, harder to audit, missing features (algorithm agility, key rotation)",
+      "fix": "Replace with: import jwt from 'jsonwebtoken'; jwt.sign(payload, secret, { expiresIn: '15m' })"
+    },
+    {
+      "rank": 6,
+      "severity": "high",
+      "title": "Weak Password Reset Token - 6 Digits",
+      "description": "Password reset uses 6-digit numeric code (only 1M combinations), brute-forceable without rate limiting",
+      "file": "apps/api/src/services/auth/auth.service.ts:380-381",
+      "impact": "Attacker can brute-force reset codes and take over accounts",
+      "fix": "Use crypto.randomBytes(32).toString('hex') for 256-bit token OR add strict rate limiting (3 attempts, 1 hour lockout)"
+    },
+    {
+      "rank": 7,
+      "severity": "high",
+      "title": "bcrypt Rounds Below OWASP Recommendation",
+      "description": "SALT_ROUNDS = 10 is below current OWASP recommended minimum of 12-14 rounds",
+      "file": "apps/api/src/services/auth/password.ts:3",
+      "impact": "Faster brute-force of password hashes if database is compromised",
+      "fix": "Change to: const SALT_ROUNDS = 12; (or 14 for higher security)"
+    },
+    {
+      "rank": 8,
+      "severity": "medium",
+      "title": "Database Query on Every Authenticated Request",
+      "description": "auth middleware queries User table on every request to verify status, causing high DB load",
+      "file": "apps/api/src/middleware/auth.ts:33-43",
+      "impact": "Performance bottleneck under high traffic, DDoS amplification via database overload",
+      "fix": "Add Redis cache for user status with 5-minute TTL, or include status in JWT and refresh on change"
+    },
+    {
+      "rank": 9,
+      "severity": "medium",
+      "title": "Weak Password Validation",
+      "description": "Password validation only checks minimum 6 characters, allows weak passwords like '123456'",
+      "file": "apps/api/src/services/auth/auth.service.ts:458-461",
+      "impact": "Users create easily guessable passwords",
+      "fix": "Enforce: min 8 chars, uppercase, lowercase, number, special char. Use zxcvbn for strength checking."
+    },
+    {
+      "rank": 10,
+      "severity": "high",
+      "title": "Development Secrets Committed to Repository",
+      "description": ".env file contains weak JWT secrets committed to git repository",
+      "file": "apps/api/.env:5-6",
+      "impact": "Secrets exposed in version control, could be used if accidentally deployed to production",
+      "fix": "Ensure .env is in .gitignore, create .env.example without real secrets, rotate production secrets immediately"
+    }
+  ],
+  "recommendations": [
+    "IMMEDIATE: Implement rate limiting on all auth endpoints using @fastify/rate-limit",
+    "IMMEDIATE: Fix CORS to use origin whitelist instead of wildcard",
+    "IMMEDIATE: Implement secure session storage with encryption/signing (iron-session)",
+    "IMMEDIATE: Remove JWT_SECRET default value and enforce minimum length of 32 chars",
+    "HIGH: Replace custom JWT with jsonwebtoken library",
+    "HIGH: Increase bcrypt SALT_ROUNDS to 12-14",
+    "HIGH: Replace 6-digit password reset with 256-bit random token",
+    "MEDIUM: Add Redis caching for user status lookups",
+    "MEDIUM: Implement stronger password policy (min 8 chars, complexity rules)",
+    "MEDIUM: Add comprehensive security tests (rate limiting, CSRF, token expiry)",
+    "LOW: Remove unnecessary type assertions in auth middleware",
+    "DOCUMENTATION: Create security.md documenting auth architecture and threat model",
+    "MONITORING: Add logging for failed login attempts, rate limit hits, suspicious patterns",
+    "FUTURE: Consider implementing 2FA/MFA for admin accounts",
+    "FUTURE: Implement refresh token rotation (automatic invalidation of old tokens)"
+  ],
+  "test_coverage": {
+    "unit_tests_exist": true,
+    "unit_tests_passing": true,
+    "integration_tests_exist": false,
+    "security_tests_exist": false,
+    "recommendations": [
+      "Add integration tests for complete auth flow (login → API call → refresh → logout)",
+      "Add security tests for rate limiting enforcement",
+      "Add tests for CSRF protection",
+      "Add tests for concurrent token refresh scenarios",
+      "Add tests for password reset token expiration and reuse"
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "agent": "worker-fix-auth-payload-security",
+  "status": "running",
+  "pid": 36504,
+  "log_file": ".agents/logs/worker-fix-auth-payload-security.log",
+  "prompt_file": "prompts/workers/fix-auth-payload-security.md",
+  "args": "-y --model gemini-2.5-flash",
+  "timeout_ms": 3600000,
+  "started_at": "2025-11-01T23:44:32-03:00",
+  "last_updated": "2025-11-01T23:44:32-03:00"
+}

@@ -1,0 +1,86 @@
+================================================================================
+  CODE REVIEW: FRONTEND AUTH & LAYOUT - EXECUTIVE SUMMARY
+================================================================================
+
+Sub-Agente: Frontend Auth & Layout
+Data: 2025-11-01T23:30:00Z
+Arquivos Analisados: 15
+Total Issues: 12
+
+DISTRIBUIÇÃO POR SEVERIDADE:
+  🔴 CRITICAL: 3
+  🟠 HIGH:     4
+  🟡 MEDIUM:   3
+  🟢 LOW:      2
+
+================================================================================
+  TOP 5 ISSUES CRÍTICOS
+================================================================================
+
+#1 [CRITICAL - BLOCKER] AuthProvider não incluído no app
+   Arquivo: apps/admin/app/providers.tsx
+   Impacto: Aplicação de autenticação COMPLETAMENTE QUEBRADA
+   Status: BLOCKER - App não funciona sem este fix
+
+#2 [CRITICAL - SECURITY] Tokens expostos em cookie não criptografado
+   Arquivo: apps/admin/lib/auth/session.ts:14-25
+   CWE: CWE-311 (Missing Encryption of Sensitive Data)
+   Impacto: Tokens acessíveis via XSS - comprometimento total da sessão
+
+#3 [CRITICAL - LOGIC BUG] Middleware não valida access token expiry
+   Arquivo: apps/admin/middleware.ts:38-46
+   CWE: CWE-754 (Improper Check for Unusual Conditions)
+   Impacto: Usuário acessa rotas com token expirado, API rejeita
+
+#4 [HIGH - SECURITY] Logout não revoga refresh token no backend
+   Arquivo: apps/admin/components/providers/auth-provider.tsx:39-48
+   Impacto: Refresh token válido por 7 dias após logout - reutilizável
+
+#5 [HIGH - RACE CONDITION] useLogin pode perder tokens
+   Arquivo: apps/admin/lib/auth/hooks.ts:12-32
+   Impacto: Se store session falha, tokens perdidos, usuário não logado
+
+================================================================================
+  AÇÕES IMEDIATAS REQUERIDAS
+================================================================================
+
+1. FIX BLOCKER: Adicionar <AuthProvider> ao app/providers.tsx
+   Sem este fix, a aplicação de autenticação NÃO FUNCIONA.
+
+2. FIX SECURITY: Implementar criptografia AES-256-GCM para session cookie
+   OU migrar para session-based auth sem tokens no client.
+
+3. FIX LOGIC: Adicionar validação de accessTokenExpiresAt no middleware
+   Prevenir acesso com tokens expirados.
+
+4. IMPLEMENTAR: Auto-refresh de access tokens quando expiram
+   Melhorar UX - usuário não precisa fazer login a cada 15min.
+
+5. ADICIONAR: Retry logic em useLogin
+   Prevenir perda de tokens por falhas de rede temporárias.
+
+================================================================================
+  ARQUIVOS CRÍTICOS PARA CORREÇÃO
+================================================================================
+
+apps/admin/app/providers.tsx              [BLOCKER]
+apps/admin/lib/auth/session.ts            [SECURITY]
+apps/admin/middleware.ts                  [SECURITY + LOGIC]
+apps/admin/components/providers/auth-provider.tsx  [FUNCTIONALITY]
+apps/admin/lib/auth/hooks.ts              [ROBUSTNESS]
+
+================================================================================
+  RELATÓRIOS GERADOS
+================================================================================
+
+Relatório JSON completo:
+  .code-review/reports/frontend-auth-FINAL-REPORT.json
+
+Documentação detalhada:
+  .code-review/reports/frontend-auth-SUMMARY.md
+
+Worker Gemini executado:
+  .code-review/gemini-workers/worker-frontend-auth.sh
+  .code-review/reports/gemini-worker-frontend-auth-report.json
+
+================================================================================

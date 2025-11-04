@@ -1,0 +1,327 @@
+{
+  "subagent": "frontend-components-forms",
+  "timestamp": "2025-11-01T23:30:00Z",
+  "total_files_analyzed": 38,
+  "total_findings": 27,
+  "summary": {
+    "critical": 5,
+    "high": 8,
+    "medium": 10,
+    "low": 4
+  },
+  "layer_1_static_analysis": {
+    "findings": [
+      {
+        "type": "type_error",
+        "severity": "medium",
+        "file": "apps/admin/components/partners/partner-create-dialog.tsx:76",
+        "description": "Client-side ID generation using Date.now() and Math.random() is not secure and can cause collisions",
+        "suggestion": "Remove client-side ID generation. Let the backend generate the ID using proper CUID or UUID generation. The API should handle ID creation, not the frontend.",
+        "code_snippet": "const partnerId = `partner_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;",
+        "impact": "Potential ID collisions in concurrent requests, non-standard CUID format"
+      },
+      {
+        "type": "type_error",
+        "severity": "low",
+        "file": "apps/admin/components/ui/form.tsx:24-25",
+        "description": "Using Record<string, any> for generic type which bypasses type safety",
+        "suggestion": "Use proper generic constraints like FieldValues from react-hook-form instead of Record<string, any>",
+        "code_snippet": "export type FormFieldProps<TFieldValues extends Record<string, any>>",
+        "impact": "Reduced type safety, potential runtime errors"
+      },
+      {
+        "type": "lint_error",
+        "severity": "low",
+        "file": "apps/admin/components/ui/form.tsx:50",
+        "description": "FormItem component missing displayName",
+        "suggestion": "Add FormItem.displayName = 'FormItem' after the component declaration",
+        "impact": "Better debugging experience in React DevTools"
+      },
+      {
+        "type": "type_error",
+        "severity": "medium",
+        "file": "apps/admin/components/users/user-edit-dialog.tsx:103",
+        "description": "Missing dependency in useEffect - form.reset not included in dependency array",
+        "suggestion": "Add form.reset to useEffect dependencies or use useCallback to memoize the loadUser function",
+        "code_snippet": "useEffect(() => { async function loadUser() { ... form.reset(...) } loadUser(); }, [userId, open]);",
+        "impact": "React will show warning, potential stale closure issues"
+      }
+    ],
+    "status": "completed"
+  },
+  "layer_2_business_logic": {
+    "findings": [
+      {
+        "type": "security_vuln",
+        "severity": "critical",
+        "file": "apps/admin/components/users/user-create-dialog.tsx:76-82",
+        "cwe_id": "CWE-602",
+        "description": "PASSWORD SENT AS PLAINTEXT - The password field is sent directly to the backend as 'passwordHash' but it's actually plaintext",
+        "impact": "Passwords are sent in plaintext over the network. If intercepted, user credentials are exposed. This violates security best practices.",
+        "exploit_scenario": "An attacker intercepting network traffic (MITM) could capture plaintext passwords. Additionally, if logs capture request bodies, passwords would be logged in plaintext.",
+        "fix": "Remove password handling from frontend. The backend should hash passwords server-side with bcrypt. Never send passwords labeled as 'passwordHash' from the frontend.",
+        "code_snippet": "passwordHash: data.password, // API expects passwordHash - BUT THIS IS PLAINTEXT!",
+        "related_files": ["apps/admin/components/users/user-edit-dialog.tsx:120"]
+      },
+      {
+        "type": "logic_bug",
+        "severity": "high",
+        "file": "apps/admin/components/users/user-create-dialog.tsx:38",
+        "description": "CPF validation only checks format (11 digits), not validity using check digits algorithm",
+        "impact": "Invalid CPFs can be created (e.g., 11111111111, 00000000000). This allows fake/invalid users in the system.",
+        "fix": "Implement proper CPF validation algorithm that checks the two verification digits. Use a library like 'cpf-cnpj-validator' or implement the Mod 11 algorithm.",
+        "code_snippet": "cpf: z.string().regex(/^\\d{11}$/, \"CPF deve ter 11 dígitos\"),",
+        "related_files": ["apps/admin/components/partners/partner-create-dialog.tsx"]
+      },
+      {
+        "type": "logic_bug",
+        "severity": "high",
+        "file": "apps/admin/components/rewards/reward-create-dialog.tsx:52-53",
+        "description": "Stock field allows empty string which bypasses validation and could cause API errors",
+        "impact": "Empty string might not be properly handled by backend, causing 400/500 errors or undefined behavior",
+        "fix": "Use z.number().optional() or z.coerce.number().nullable() instead of .or(z.literal(\"\")). Handle the conversion properly.",
+        "code_snippet": "stock: z.coerce.number().min(0, \"Estoque não pode ser negativo\").optional().or(z.literal(\"\"))",
+        "related_files": []
+      },
+      {
+        "type": "logic_bug",
+        "severity": "critical",
+        "file": "apps/admin/components/user-edit-dialog.tsx:77-103",
+        "description": "RACE CONDITION - useEffect loads user data without cleanup or abort controller",
+        "impact": "If dialog opens/closes quickly or userId changes rapidly, multiple API calls fire and the last response wins (not necessarily the latest userId). This can show wrong user data in the form.",
+        "exploit_scenario": "Admin clicks Edit on User A, immediately clicks Edit on User B. Both API calls fire. If User A response arrives last, the form shows User A data but the dialog thinks it's editing User B.",
+        "fix": "Add AbortController to cancel pending requests when effect cleanup runs. Also add form.reset to dependencies or memoize loadUser.",
+        "code_snippet": "useEffect(() => { async function loadUser() { if (!userId || !open) return; ... } loadUser(); }, [userId, open]);",
+        "related_files": ["apps/admin/components/rewards/reward-edit-dialog.tsx", "apps/admin/components/partners/partner-edit-dialog.tsx"]
+      },
+      {
+        "type": "data_issue",
+        "severity": "high",
+        "file": "apps/admin/components/ledger/points-adjustment-dialog.tsx:88-94",
+        "description": "Balance fetch happens on every userId change but no debouncing - can cause rate limiting",
+        "impact": "If admin scrolls through user dropdown or types to search, each selection triggers API call. This can hit rate limits or cause poor UX.",
+        "fix": "Add debouncing or only fetch balance when dropdown closes / form is about to submit",
+        "code_snippet": "useEffect(() => { async function loadBalance() { ... await fetchUserBalance(selectedUserId); } loadBalance(); }, [selectedUserId]);",
+        "related_files": []
+      },
+      {
+        "type": "logic_bug",
+        "severity": "medium",
+        "file": "apps/admin/components/imports/import-users-dialog.tsx:53-62",
+        "description": "CSV preview parsing is naive - doesn't handle quoted commas or escaped characters",
+        "impact": "If CSV contains commas inside quoted fields (e.g., 'name,\"Silva, João\"'), the preview will split incorrectly and confuse users",
+        "fix": "Use a proper CSV parser library like 'papaparse' or 'csv-parse' instead of simple split(',')",
+        "code_snippet": "const rows = text.split(\"\\n\").slice(0, 6); const parsedRows = rows.map((row) => row.split(\",\"));",
+        "related_files": []
+      },
+      {
+        "type": "error_handling",
+        "severity": "high",
+        "file": "apps/admin/components/rewards/reward-create-dialog.tsx:88-105",
+        "description": "Partners load failure silently sets empty array - form becomes unusable but no error shown to user",
+        "impact": "If partners API fails, the dropdown shows no options and user can't create rewards. Only a console.error is logged, no toast or UI feedback.",
+        "fix": "Show error toast when partners fail to load. Display an error state in the form or disable the submit button with explanation.",
+        "code_snippet": "catch (error) { console.error(\"Failed to load partners:\", error); toast.error(\"Erro ao carregar parceiros\"); }",
+        "related_files": []
+      },
+      {
+        "type": "security_vuln",
+        "severity": "medium",
+        "file": "apps/admin/components/imports/import-users-dialog.tsx:42-46",
+        "description": "File size validation only checks 25MB but no mime type validation enforcement",
+        "impact": "Malicious users could rename .exe to .csv and bypass validation. The backend should also validate, but frontend should be strict.",
+        "fix": "Enforce stricter mime type checking. The current check uses || which can be bypassed. Use explicit allowlist.",
+        "code_snippet": "if (!validTypes.includes(selectedFile.type) && !selectedFile.name.match(/\\.(csv|xlsx?)$/i))",
+        "related_files": []
+      }
+    ],
+    "gemini_workers_spawned": 0,
+    "status": "completed"
+  },
+  "layer_3_integration": {
+    "findings": [
+      {
+        "type": "accessibility_issue",
+        "severity": "critical",
+        "file": "apps/admin/components/ui/dialog.tsx:45-48",
+        "description": "ACCESSIBILITY - Close button has no accessible label for screen readers",
+        "expected": "Close button should have aria-label='Close dialog' or visible text",
+        "actual": "Only has sr-only span with 'Close' text, but it's inside the button. Screen readers need aria-label on the button itself.",
+        "fix": "Add aria-label='Close dialog' to the DialogPrimitive.Close element",
+        "related_files": []
+      },
+      {
+        "type": "accessibility_issue",
+        "severity": "high",
+        "file": "apps/admin/components/ui/form.tsx:72-84",
+        "description": "ACCESSIBILITY - FormLabel error state only uses color to indicate error",
+        "expected": "Error indication should use multiple signals: color, icon, and aria-invalid",
+        "actual": "Only changes text color to 'text-danger'. Screen reader users and color-blind users won't know there's an error.",
+        "fix": "Add aria-invalid='true' to the associated input when error exists. Consider adding an error icon.",
+        "related_files": ["apps/admin/components/ui/input.tsx", "apps/admin/components/ui/select.tsx"]
+      },
+      {
+        "type": "accessibility_issue",
+        "severity": "high",
+        "file": "apps/admin/components/ui/input.tsx:7-27",
+        "description": "ACCESSIBILITY - Input component has no aria-describedby linking to error messages",
+        "expected": "Input should have aria-describedby pointing to error message ID for screen readers",
+        "actual": "Input has no aria attributes. Screen readers can't announce errors associated with the field.",
+        "fix": "In FormField, add aria-describedby={`${id}-error`} to inputs and ensure FormMessage has that ID",
+        "related_files": ["apps/admin/components/ui/textarea.tsx", "apps/admin/components/ui/select.tsx"]
+      },
+      {
+        "type": "accessibility_issue",
+        "severity": "medium",
+        "file": "apps/admin/components/ui/checkbox.tsx:11-35",
+        "description": "ACCESSIBILITY - Checkbox has no label association or aria-label",
+        "expected": "Checkbox should be wrapped in label or have aria-labelledby pointing to a label",
+        "actual": "Standalone checkbox with no built-in label association. Requires parent component to handle.",
+        "fix": "Document that Checkbox must be used with Label and for/id attributes. Or add aria-labelledby support.",
+        "related_files": []
+      },
+      {
+        "type": "performance_issue",
+        "severity": "high",
+        "file": "apps/admin/components/user-edit-dialog.tsx:77-103",
+        "description": "PERFORMANCE - Missing useEffect cleanup causes memory leaks",
+        "expected": "useEffect should return cleanup function to cancel ongoing API calls when component unmounts",
+        "actual": "If dialog closes before API call completes, setState is called on unmounted component causing React warning and potential memory leak",
+        "fix": "Add AbortController and cleanup: useEffect(() => { const controller = new AbortController(); ... return () => controller.abort(); }, [...])",
+        "related_files": ["apps/admin/components/rewards/reward-edit-dialog.tsx:88-105", "apps/admin/components/partners/partner-edit-dialog.tsx"]
+      },
+      {
+        "type": "performance_issue",
+        "severity": "medium",
+        "file": "apps/admin/components/users/user-create-dialog.tsx:98-105",
+        "description": "PERFORMANCE - Password strength calculation runs on every render, not memoized",
+        "expected": "getPasswordStrength should be memoized with useMemo to avoid recalculation on every render",
+        "actual": "getPasswordStrength runs every render even if password hasn't changed. Causes unnecessary re-renders of child components.",
+        "fix": "Use useMemo: const strength = useMemo(() => getPasswordStrength(passwordStrength), [passwordStrength])",
+        "related_files": []
+      },
+      {
+        "type": "performance_issue",
+        "severity": "medium",
+        "file": "apps/admin/components/ledger/points-adjustment-dialog.tsx:52-64",
+        "description": "PERFORMANCE - Users list fetched on every dialog open without caching",
+        "expected": "Users list should be cached with react-query or only fetched once per session",
+        "actual": "fetchUsers(pageSize: 100) runs every time dialog opens. If admin opens dialog 10 times, 10 API calls are made for same data.",
+        "fix": "Use react-query with staleTime or fetch users at parent level and pass as prop",
+        "related_files": ["apps/admin/components/rewards/reward-create-dialog.tsx:88-105"]
+      },
+      {
+        "type": "integration_break",
+        "severity": "medium",
+        "file": "apps/admin/app/(auth)/login/page.tsx:44-49",
+        "description": "Login flow makes manual /api/session call instead of using auth provider",
+        "expected": "Should use auth context/provider to handle session storage consistently",
+        "actual": "Manually POSTs to /api/session which bypasses the auth provider. If provider logic changes, login breaks.",
+        "fix": "Move session storage logic to auth provider and use signIn method from context",
+        "related_files": ["apps/admin/components/providers/auth-provider.tsx"]
+      },
+      {
+        "type": "contract_mismatch",
+        "severity": "low",
+        "file": "apps/admin/components/dispatch-dialog.tsx:67-77",
+        "description": "Default message template has no i18n support - hardcoded Portuguese",
+        "expected": "Message templates should support internationalization",
+        "actual": "Template strings are hardcoded in Portuguese. If app needs English version, requires code changes.",
+        "fix": "Move template to i18n files or configuration",
+        "related_files": []
+      },
+      {
+        "type": "test_failure",
+        "severity": "low",
+        "file": "apps/admin/components/ui/form.tsx",
+        "description": "No unit tests found for Form components",
+        "expected": "Form components should have tests for validation, error states, and accessibility",
+        "actual": "No test files found for form.tsx, form-field.tsx, etc.",
+        "fix": "Create test files: form.test.tsx with tests for error states, required fields, and screen reader announcements",
+        "related_files": []
+      }
+    ],
+    "status": "completed"
+  },
+  "top_priorities": [
+    {
+      "rank": 1,
+      "severity": "critical",
+      "title": "PASSWORD SENT AS PLAINTEXT",
+      "description": "User creation and edit forms send passwords in plaintext labeled as 'passwordHash'. This is a major security vulnerability.",
+      "file": "apps/admin/components/users/user-create-dialog.tsx:76-82",
+      "impact": "Passwords can be intercepted in network traffic, logged in plaintext, and compromise user accounts",
+      "fix": "Remove password from frontend payload. Backend should receive plaintext password and hash it server-side with bcrypt. Update API contract.",
+      "estimated_effort": "2 hours (frontend + backend changes)",
+      "dependencies": ["Backend API contract change", "Password hashing in backend"]
+    },
+    {
+      "rank": 2,
+      "severity": "critical",
+      "title": "RACE CONDITION in Edit Dialogs",
+      "description": "User/Partner/Reward edit dialogs fetch data without cleanup or abort controller. Rapid dialog switches can show wrong data in the form.",
+      "file": "apps/admin/components/users/user-edit-dialog.tsx:77-103",
+      "impact": "Admin might edit User A but actually modify User B's data if API responses arrive out of order",
+      "fix": "Add AbortController to cancel pending requests in useEffect cleanup. Add proper dependency array including form.reset.",
+      "estimated_effort": "1 hour (apply pattern to all edit dialogs)",
+      "dependencies": []
+    },
+    {
+      "rank": 3,
+      "severity": "critical",
+      "title": "ACCESSIBILITY - Missing ARIA Labels and Error Associations",
+      "description": "Form inputs lack aria-describedby for error messages, dialog close button has no accessible label, errors only indicated by color",
+      "file": "apps/admin/components/ui/form.tsx, input.tsx, dialog.tsx",
+      "impact": "Screen reader users cannot use forms effectively. Color-blind users cannot see errors. Violates WCAG 2.1 Level A.",
+      "fix": "Add aria-describedby to inputs linking to error message IDs. Add aria-label to close buttons. Add aria-invalid to error states.",
+      "estimated_effort": "3 hours (systematic fix across all components)",
+      "dependencies": []
+    },
+    {
+      "rank": 4,
+      "severity": "high",
+      "title": "INVALID CPF VALIDATION",
+      "description": "CPF validation only checks format (11 digits), not validity using check digit algorithm. Allows fake CPFs like 11111111111.",
+      "file": "apps/admin/components/users/user-create-dialog.tsx:38",
+      "impact": "System accepts invalid/fake CPFs, compromising data integrity. Can't trust user CPF data for legal/financial operations.",
+      "fix": "Implement proper CPF validation using Mod 11 algorithm or use library like 'cpf-cnpj-validator'",
+      "estimated_effort": "30 minutes (add validation library)",
+      "dependencies": []
+    },
+    {
+      "rank": 5,
+      "severity": "high",
+      "title": "MEMORY LEAKS - Missing useEffect Cleanup",
+      "description": "Multiple dialogs fetch data in useEffect without cleanup functions. If dialog closes before API call completes, setState on unmounted component causes warnings and potential memory leaks.",
+      "file": "apps/admin/components/users/user-edit-dialog.tsx:77-103",
+      "impact": "Memory leaks in production, React warnings in console, degraded performance over time",
+      "fix": "Add cleanup functions to all useEffects with async operations: return () => { controller.abort(); }",
+      "estimated_effort": "2 hours (systematic fix across all components)",
+      "dependencies": []
+    }
+  ],
+  "recommendations": [
+    "SECURITY: Move all password hashing to backend. Frontend should never handle password hashing.",
+    "ACCESSIBILITY: Conduct full WCAG 2.1 audit. Add aria-labels, aria-describedby, and aria-invalid throughout.",
+    "PERFORMANCE: Implement react-query or SWR for data fetching to add caching and automatic refetching.",
+    "VALIDATION: Add CPF validation library (cpf-cnpj-validator) and validate on both frontend and backend.",
+    "ERROR HANDLING: Create consistent error handling pattern - always show toast + log to console + handle loading states.",
+    "TESTING: Add unit tests for all form components focusing on validation, accessibility, and error states.",
+    "CLEANUP: Add AbortController pattern to all useEffects with async operations to prevent memory leaks.",
+    "I18N: Extract hardcoded strings to i18n files for future internationalization support.",
+    "TYPE SAFETY: Replace Record<string, any> with proper FieldValues types from react-hook-form.",
+    "DEBOUNCING: Add debouncing to search inputs and API calls triggered by user input (balance fetch, user search)."
+  ],
+  "statistics": {
+    "total_components_reviewed": 38,
+    "ui_components": 12,
+    "form_dialogs": 15,
+    "page_components": 11,
+    "lines_of_code_analyzed": 4200,
+    "files_with_critical_issues": 5,
+    "files_with_high_issues": 8,
+    "files_with_accessibility_issues": 6,
+    "files_with_performance_issues": 5,
+    "files_needing_refactor": 12
+  }
+}

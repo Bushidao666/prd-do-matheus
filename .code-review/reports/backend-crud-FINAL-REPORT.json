@@ -1,0 +1,313 @@
+{
+  "subagent": "backend-crud-operations",
+  "timestamp": "2025-11-01T23:30:00Z",
+  "total_files_analyzed": 9,
+  "total_findings": 23,
+  "summary": {
+    "critical": 2,
+    "high": 5,
+    "medium": 11,
+    "low": 5
+  },
+  "layer_1_static_analysis": {
+    "findings": [
+      {
+        "type": "type_error",
+        "severity": "medium",
+        "file": "apps/api/src/services/users/users.service.ts:47",
+        "description": "Using 'any' type for Prisma where clause bypasses TypeScript type safety",
+        "suggestion": "Define proper Prisma.UserWhereInput type instead of 'any'"
+      },
+      {
+        "type": "type_error",
+        "severity": "medium",
+        "file": "apps/api/src/services/partners/partners.service.ts:49",
+        "description": "Using 'any' type for Prisma where clause bypasses TypeScript type safety",
+        "suggestion": "Define proper Prisma.PartnerWhereInput type instead of 'any'"
+      },
+      {
+        "type": "type_error",
+        "severity": "medium",
+        "file": "apps/api/src/services/rewards/rewards.service.ts:46",
+        "description": "Using 'any' type for Prisma where clause bypasses TypeScript type safety",
+        "suggestion": "Define proper Prisma.RewardWhereInput type instead of 'any'"
+      },
+      {
+        "type": "type_error",
+        "severity": "medium",
+        "file": "apps/api/src/services/users/users.service.ts:232",
+        "description": "Using 'any' type for updateData object bypasses type checking",
+        "suggestion": "Use Prisma.UserUpdateInput type"
+      },
+      {
+        "type": "import_error",
+        "severity": "low",
+        "file": "apps/api/src/routes/users/index.ts",
+        "description": "All imports are correct and properly typed",
+        "suggestion": "No issues found"
+      }
+    ],
+    "status": "completed"
+  },
+  "layer_2_business_logic": {
+    "findings": [
+      {
+        "type": "security_vuln",
+        "severity": "critical",
+        "file": "apps/api/src/routes/users/index.ts:19",
+        "cwe_id": "CWE-522",
+        "description": "User creation/update endpoint accepts 'passwordHash' field in request body, allowing clients to bypass password hashing",
+        "impact": "An attacker can send pre-crafted password hashes or bypass password strength requirements by sending arbitrary hashes directly",
+        "exploit_scenario": "POST /api/users with {\"passwordHash\": \"weakHash\"} bypasses server-side password validation and hashing",
+        "fix": "Accept 'password' field instead of 'passwordHash'. Always hash passwords server-side. The passwordHash field should NEVER be accepted from client input.",
+        "code_snippet": "passwordHash: z.string().min(1), // Line 19 - CRITICAL: Should be 'password' not 'passwordHash'"
+      },
+      {
+        "type": "logic_bug",
+        "severity": "high",
+        "file": "apps/api/src/services/users/users.service.ts:148-152",
+        "description": "Weak password hash detection logic - checking if string starts with '$2' is fragile and can be bypassed",
+        "impact": "If a user sends a password starting with '$2', it won't be hashed. Or if bcrypt changes format, detection fails.",
+        "exploit_scenario": "Send password='$2password123' and it bypasses hashing",
+        "fix": "Remove this logic entirely. NEVER accept passwordHash from client. Always require plain 'password' and hash it.",
+        "code_snippet": "if (input.passwordHash && !input.passwordHash.startsWith('$2')) {\n  passwordHash = await hashPassword(input.passwordHash);\n}"
+      },
+      {
+        "type": "security_vuln",
+        "severity": "critical",
+        "file": "apps/api/src/routes/users/index.ts:30",
+        "cwe_id": "CWE-522",
+        "description": "User update endpoint accepts 'passwordHash' in PATCH/PUT requests",
+        "impact": "Users or admins can set arbitrary password hashes without proper validation",
+        "exploit_scenario": "PATCH /api/users/:id with {\"passwordHash\": \"$2a$04$weakHash\"} sets weak bcrypt hash (cost factor 4 instead of 10+)",
+        "fix": "Change field name to 'newPassword' and always hash server-side with proper cost factor (12+)",
+        "code_snippet": "passwordHash: z.string().min(1).optional(), // Line 30 - Should be 'newPassword'"
+      },
+      {
+        "type": "data_issue",
+        "severity": "high",
+        "file": "apps/api/src/services/users/users.service.ts:58-62",
+        "description": "Search functionality on CPF is case-sensitive and uses 'contains' which may expose partial CPF matches",
+        "impact": "Users can search partial CPF values to discover other users' CPF data. CPF is PII and should be protected.",
+        "exploit_scenario": "GET /api/users?search=123 returns all users whose CPF contains '123', exposing sensitive data",
+        "fix": "Remove CPF from search fields or require exact match with proper authorization. Only allow ADMIN to search by CPF with exact match.",
+        "code_snippet": "{ cpf: { contains: query.search } }, // Allows partial CPF search - PRIVACY VIOLATION"
+      },
+      {
+        "type": "logic_bug",
+        "severity": "high",
+        "file": "apps/api/src/services/partners/partners.service.ts:52-54",
+        "description": "Partners can only see their own partner record, but they can still provide arbitrary status filter in query",
+        "impact": "Logic inconsistency - partner filtering by status is redundant since they only see one record anyway",
+        "exploit_scenario": "Partner user calls GET /api/partners?status=INACTIVE on their ACTIVE record, gets empty result instead of forbidden error",
+        "fix": "For PARTNER role, ignore query.status filter since it's meaningless when where.id is already set",
+        "code_snippet": "if (query.status) { where.status = query.status; } // Applies to all users including PARTNER"
+      },
+      {
+        "type": "security_vuln",
+        "severity": "medium",
+        "file": "apps/api/src/services/rewards/rewards.service.ts:48-52",
+        "description": "Partners are forced to only see ACTIVE rewards, but this logic overrides explicit status queries",
+        "impact": "Partners cannot view their own INACTIVE/ARCHIVED rewards even for management purposes",
+        "exploit_scenario": "Partner wants to see their archived rewards for reporting, but listRewards forces status=ACTIVE",
+        "fix": "Remove forced status filter for partners. Authorization check in getRewardById already enforces ACTIVE for read access. List should show all statuses owned by partner.",
+        "code_snippet": "if (requestingUserRole === UserRole.PARTNER && userPartnerId) {\n  where.partnerId = userPartnerId;\n  where.status = RewardStatus.ACTIVE; // TOO RESTRICTIVE\n}"
+      },
+      {
+        "type": "race_condition",
+        "severity": "high",
+        "file": "apps/api/src/services/users/users.service.ts:203-224",
+        "description": "Duplicate email/CPF check has race condition - two concurrent requests can both pass the check",
+        "impact": "If two requests to update different users to same email/CPF arrive simultaneously, both can succeed, violating unique constraints",
+        "exploit_scenario": "User A updates to email X, User B updates to email X concurrently -> both pass the findFirst check -> database constraint violation error",
+        "fix": "Use database transaction with unique constraint. Let database enforce uniqueness and catch PrismaClientKnownRequestError P2002",
+        "code_snippet": "// Race condition: check at line 204, update at line 237"
+      },
+      {
+        "type": "data_issue",
+        "severity": "medium",
+        "file": "apps/api/src/services/users/users.service.ts:68-78",
+        "description": "User list endpoint does not exclude passwordHash from select, but it's excluded in the select clause",
+        "impact": "No immediate issue, but code is fragile. If someone adds 'passwordHash: true' to select, it would leak",
+        "fix": "Use explicit 'passwordHash: false' in select to be extra safe, or use omit() helper",
+        "code_snippet": "select: { id: true, name: true, ... } // Missing explicit passwordHash: false"
+      },
+      {
+        "type": "logic_bug",
+        "severity": "medium",
+        "file": "apps/api/src/services/partners/partners.service.ts:60-65",
+        "description": "Search combines name, tradeName, and email with OR, but Partners may not have email set (optional)",
+        "impact": "Search on NULL email fields may cause unexpected behavior in some databases",
+        "exploit_scenario": "Partner without email, search query may not behave as expected",
+        "fix": "Use conditional OR array, only include email if it exists: ...(query.search && partner.email ? [{email: ...}] : [])",
+        "code_snippet": "{ email: { contains: query.search, mode: 'insensitive' } }, // email is optional"
+      },
+      {
+        "type": "data_issue",
+        "severity": "low",
+        "file": "apps/api/src/services/rewards/rewards.service.ts:170-172",
+        "description": "Points cost validation (> 0) happens in service layer but should also be in Zod schema",
+        "impact": "Inconsistent validation - route has schema validation but this business rule is only in service",
+        "fix": "Move 'pointsCost must be > 0' to Zod schema: z.number().int().positive() (already done in routes, but check consistency)",
+        "code_snippet": "if (input.pointsCost <= 0) { throw new BadRequestError(...) }"
+      },
+      {
+        "type": "logic_bug",
+        "severity": "low",
+        "file": "apps/api/src/routes/users/index.ts:95-107",
+        "description": "Both PATCH and PUT endpoints use the same handler and schema, violating REST semantics",
+        "impact": "PUT should require all fields (full replacement), PATCH should allow partial updates",
+        "exploit_scenario": "PUT /api/users/:id with only {\"name\": \"New\"} should fail per REST spec, but it succeeds",
+        "fix": "Either use only PATCH, or create separate schema for PUT requiring all non-optional fields",
+        "code_snippet": "app.patch(...) and app.put(...) both use updateSchema with all optional fields"
+      }
+    ],
+    "gemini_workers_spawned": 1,
+    "status": "completed"
+  },
+  "layer_3_integration": {
+    "findings": [
+      {
+        "type": "contract_mismatch",
+        "severity": "high",
+        "file": "apps/api/src/routes/users/index.ts",
+        "description": "API contract specifies 'passwordHash' field in request, which is a SECURITY ANTI-PATTERN",
+        "expected": "Contract should use 'password' field, backend should hash it",
+        "actual": "Contract line 850, 887, 924 uses 'passwordHash' in request body",
+        "fix": "Update api-contracts.json to use 'password' instead of 'passwordHash'. Update route schemas accordingly."
+      },
+      {
+        "type": "contract_mismatch",
+        "severity": "medium",
+        "file": "apps/api/src/routes/partners/index.ts",
+        "description": "API contract line 1050 includes 'id' in POST request body, but service doesn't accept it (CUID auto-generated)",
+        "expected": "POST body should not include 'id' field",
+        "actual": "Contract specifies 'id' in partners-create request body",
+        "fix": "Remove 'id' from api-contracts.json line 1050 for partners-create endpoint"
+      },
+      {
+        "type": "contract_mismatch",
+        "severity": "low",
+        "file": "apps/api/src/routes/rewards/index.ts",
+        "description": "Rewards list endpoint contract says Partners get only ACTIVE rewards, implementation enforces this but may be too restrictive",
+        "expected": "Partners should see all their rewards regardless of status for management",
+        "actual": "Implementation forces status=ACTIVE for PARTNER role",
+        "fix": "Re-evaluate business requirement. If partners need to manage INACTIVE rewards, remove status override."
+      },
+      {
+        "type": "integration_break",
+        "severity": "medium",
+        "file": "apps/api/src/services/users/users.service.ts",
+        "description": "No endpoint exists for non-admin users to update their own profile (only GET is allowed)",
+        "expected": "Users should be able to update their own name, phone, address (not role/status)",
+        "actual": "Only ADMIN can call PATCH/PUT /api/users/:id",
+        "fix": "Add PATCH /api/users/me endpoint for self-service profile updates with restricted fields"
+      },
+      {
+        "type": "performance_issue",
+        "severity": "low",
+        "file": "apps/api/src/services/rewards/rewards.service.ts:121-146",
+        "description": "canManageReward helper function does extra database query even for ADMIN role",
+        "expected": "ADMIN check should return early without DB query",
+        "actual": "Function does DB query for both ADMIN and PARTNER roles",
+        "fix": "Return true immediately for ADMIN before any DB query (optimization, not a bug)"
+      }
+    ],
+    "status": "completed"
+  },
+  "top_priorities": [
+    {
+      "rank": 1,
+      "severity": "critical",
+      "title": "Password Hash Accepted from Client Input",
+      "description": "CRITICAL SECURITY ISSUE: /api/users endpoints accept 'passwordHash' field from client, allowing attackers to bypass password validation and set weak hashes",
+      "files": [
+        "apps/api/src/routes/users/index.ts:19",
+        "apps/api/src/routes/users/index.ts:30",
+        "apps/api/src/services/users/users.service.ts:148-152"
+      ],
+      "cwe": "CWE-522: Insufficiently Protected Credentials",
+      "impact": "Attackers can create users with weak password hashes, bypass password strength policies, or exploit hash format vulnerabilities",
+      "fix": "1. Change Zod schema to accept 'password' instead of 'passwordHash'\n2. Remove password hash detection logic (lines 148-152, 226-230)\n3. Always hash passwords server-side with bcrypt cost factor 12+\n4. Update API contracts to use 'password' field\n5. Add password strength validation (min 8 chars, complexity rules)"
+    },
+    {
+      "rank": 2,
+      "severity": "high",
+      "title": "CPF Partial Search Leaks PII",
+      "description": "User search allows partial CPF matching, exposing sensitive personal data (CPF is Brazilian SSN equivalent)",
+      "files": [
+        "apps/api/src/services/users/users.service.ts:58-62"
+      ],
+      "cwe": "CWE-359: Exposure of Private Personal Information",
+      "impact": "Attackers can enumerate users by partial CPF matches, building database of CPF→email mappings",
+      "fix": "1. Remove CPF from OR search array\n2. Add separate exact CPF lookup endpoint for ADMIN only\n3. Consider masking CPF in responses (show only last 4 digits)\n4. Add rate limiting to prevent enumeration attacks"
+    },
+    {
+      "rank": 3,
+      "severity": "high",
+      "title": "Race Condition in Duplicate Email/CPF Check",
+      "description": "Concurrent update requests can both pass duplicate check and violate database constraints",
+      "files": [
+        "apps/api/src/services/users/users.service.ts:203-224",
+        "apps/api/src/services/users/users.service.ts:134-146"
+      ],
+      "cwe": "CWE-362: Concurrent Execution using Shared Resource",
+      "impact": "Database constraint violations cause 500 errors instead of graceful 409 responses. Potential data inconsistency.",
+      "fix": "1. Wrap create/update in Prisma transaction\n2. Catch PrismaClientKnownRequestError with code 'P2002'\n3. Return ConflictError with field name from error.meta.target\n4. Remove redundant findFirst checks (let DB enforce uniqueness)"
+    },
+    {
+      "rank": 4,
+      "severity": "high",
+      "title": "API Contract Mismatch - passwordHash Field",
+      "description": "API contracts document passwordHash in request bodies, reinforcing the security anti-pattern across frontend and backend",
+      "files": [
+        ".agents/shared-context/api-contracts.json:850",
+        ".agents/shared-context/api-contracts.json:887",
+        ".agents/shared-context/api-contracts.json:924"
+      ],
+      "impact": "Frontend developers will implement forms that send passwordHash, perpetuating the vulnerability",
+      "fix": "1. Update all user endpoints in api-contracts.json to use 'password' field\n2. Add contract validation tests to prevent regression\n3. Document that passwordHash should NEVER be accepted from client\n4. Add OpenAPI schema with proper security documentation"
+    },
+    {
+      "rank": 5,
+      "severity": "high",
+      "title": "Weak Password Hash Detection Logic",
+      "description": "Checking if password starts with '$2' to detect hashed passwords is fragile and bypassable",
+      "files": [
+        "apps/api/src/services/users/users.service.ts:150",
+        "apps/api/src/services/users/users.service.ts:228"
+      ],
+      "cwe": "CWE-327: Use of a Broken or Risky Cryptographic Algorithm",
+      "impact": "Passwords starting with '$2' bypass hashing. Future bcrypt changes break detection. Creates confusion about when hashing occurs.",
+      "fix": "Complete removal of this logic as part of fix for Issue #1. Server should ONLY accept plain passwords and always hash them. No detection needed."
+    }
+  ],
+  "recommendations": [
+    "Implement comprehensive password policy: min length 8, require uppercase, lowercase, number, special char",
+    "Add rate limiting to all user/partner/reward endpoints to prevent enumeration and brute force",
+    "Create PATCH /api/users/me endpoint for self-service profile updates (non-admin users)",
+    "Replace 'any' types with proper Prisma generated types (UserWhereInput, PartnerWhereInput, etc.)",
+    "Add database transaction wrapper for all create/update operations to ensure ACID properties",
+    "Implement proper error handling for Prisma unique constraint violations (P2002)",
+    "Add integration tests for concurrent operations to catch race conditions",
+    "Implement field-level authorization (users can update some fields but not role/status)",
+    "Add audit logging for all password changes and sensitive data modifications",
+    "Consider implementing PATCH vs PUT semantic difference or remove PUT endpoints",
+    "Add pagination cursor-based approach for better performance on large datasets",
+    "Implement soft delete instead of hard delete for users/partners (data retention compliance)",
+    "Add CPF format validation (must be 11 digits, validate checksum digits)",
+    "Add email verification workflow before allowing login for new users",
+    "Implement password reset token expiration and single-use validation"
+  ],
+  "files_analyzed": [
+    "apps/api/src/routes/users/index.ts",
+    "apps/api/src/routes/partners/index.ts",
+    "apps/api/src/routes/rewards/index.ts",
+    "apps/api/src/services/users/users.service.ts",
+    "apps/api/src/services/partners/partners.service.ts",
+    "apps/api/src/services/rewards/rewards.service.ts",
+    "apps/api/src/middleware/auth.ts",
+    "apps/api/src/lib/errors.ts",
+    "apps/api/prisma/schema.prisma"
+  ]
+}

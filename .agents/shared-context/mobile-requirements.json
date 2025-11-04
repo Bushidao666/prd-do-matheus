@@ -1,0 +1,377 @@
+{
+  "app_name": "Fidelidade Sustentável",
+  "app_description": "Aplicativo mobile para usuários acumularem pontos através de ações sustentáveis e resgatarem prêmios",
+  "target_platform": "iOS + Android (via Expo)",
+  "user_role": "MEMBER",
+  "version": "1.0.0",
+
+  "tech_stack": {
+    "framework": "Expo SDK 50+",
+    "navigation": "React Navigation 6.x",
+    "ui_library": "React Native + NativeWind (Tailwind for RN) ou React Native Paper",
+    "state_management": "React Context API ou Zustand",
+    "forms": "React Hook Form + Zod",
+    "api_client": "Fetch API ou Axios",
+    "storage": "AsyncStorage (for tokens)",
+    "icons": "Expo Vector Icons"
+  },
+
+  "features": [
+    {
+      "module": "Authentication",
+      "priority": "HIGH",
+      "screens": [
+        {
+          "name": "Login",
+          "route": "/login",
+          "components": ["EmailInput", "PasswordInput", "LoginButton", "ForgotPasswordLink", "RegisterLink"],
+          "api_endpoint": "POST /api/auth/login",
+          "validation": {
+            "email": "Valid email format",
+            "password": "Min 6 characters"
+          }
+        },
+        {
+          "name": "Register",
+          "route": "/register",
+          "components": ["NameInput", "CPFInput", "EmailInput", "PhoneInput", "PasswordInput", "ConfirmPasswordInput", "RegisterButton"],
+          "api_endpoint": "POST /api/auth/register",
+          "validation": {
+            "name": "Required, min 3 chars",
+            "cpf": "Valid CPF format (11 digits)",
+            "email": "Valid email format",
+            "phone": "Optional, valid phone format",
+            "password": "Min 6 chars, must match confirmation"
+          }
+        },
+        {
+          "name": "ForgotPassword",
+          "route": "/forgot-password",
+          "components": ["EmailInput", "SendResetButton"],
+          "api_endpoint": "POST /api/auth/forgot-password (TBD)",
+          "status": "Phase 2"
+        }
+      ]
+    },
+    {
+      "module": "Dashboard",
+      "priority": "HIGH",
+      "screens": [
+        {
+          "name": "Home/Dashboard",
+          "route": "/(tabs)/home",
+          "components": [
+            "BalanceCard (exibir saldo atual de pontos)",
+            "RecentTransactions (últimas 5 transações)",
+            "EarnedThisMonth (pontos ganhos no mês)",
+            "RedeemedThisMonth (pontos resgatados no mês)",
+            "QuickActions (Ver Catálogo, Ver Histórico)"
+          ],
+          "api_endpoints": [
+            "GET /api/users/:userId/balance",
+            "GET /api/users/:userId/ledger?limit=5&sort=desc"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "Catalog",
+      "priority": "HIGH",
+      "screens": [
+        {
+          "name": "Catalog/Shopping",
+          "route": "/(tabs)/catalog",
+          "components": [
+            "SearchBar",
+            "FilterButtons (All, By Category, By Partner)",
+            "RewardGrid (grid de cards com rewards)",
+            "RewardCard (imagem, nome, pontos, parceiro)"
+          ],
+          "api_endpoint": "GET /api/rewards?status=active&sortBy=pointsCost",
+          "filters": ["category", "partnerId", "search"],
+          "sorting": ["pointsCost:asc", "pointsCost:desc", "name:asc"]
+        },
+        {
+          "name": "RewardDetail",
+          "route": "/reward/[id]",
+          "components": [
+            "RewardImage",
+            "RewardName",
+            "RewardDescription",
+            "PartnerInfo",
+            "PointsCost",
+            "StockAvailability",
+            "QuantitySelector",
+            "RedeemButton"
+          ],
+          "api_endpoint": "GET /api/rewards/:id"
+        }
+      ]
+    },
+    {
+      "module": "Redemption",
+      "priority": "HIGH",
+      "screens": [
+        {
+          "name": "RedemptionConfirmation",
+          "route": "/redeem/confirm",
+          "components": [
+            "RewardSummary",
+            "QuantityDisplay",
+            "TotalPoints",
+            "CurrentBalance",
+            "NewBalance",
+            "ConfirmButton",
+            "CancelButton"
+          ],
+          "api_endpoint": "POST /api/redemptions",
+          "request_body": {
+            "rewardId": "string",
+            "quantity": "number"
+          },
+          "success_action": "Navigate to RedemptionSuccess"
+        },
+        {
+          "name": "RedemptionSuccess",
+          "route": "/redeem/success",
+          "components": [
+            "SuccessIcon",
+            "SuccessMessage",
+            "RedemptionDetails (pedido ID, reward, quantity, status)",
+            "BackToCatalogButton",
+            "ViewMyRedemptionsButton"
+          ]
+        },
+        {
+          "name": "MyRedemptions",
+          "route": "/(tabs)/redemptions",
+          "components": [
+            "RedemptionsList",
+            "RedemptionCard (reward, quantity, date, status)",
+            "StatusBadge (REQUESTED, APPROVED, DISPATCHED)",
+            "EmptyState (when no redemptions)"
+          ],
+          "api_endpoint": "GET /api/redemptions/me?sortBy=createdAt:desc"
+        }
+      ]
+    },
+    {
+      "module": "History",
+      "priority": "MEDIUM",
+      "screens": [
+        {
+          "name": "TransactionHistory",
+          "route": "/(tabs)/history",
+          "components": [
+            "FilterTabs (All, Earned, Redeemed)",
+            "TransactionsList",
+            "TransactionRow (type, description, points, date)",
+            "LoadMoreButton (pagination)"
+          ],
+          "api_endpoint": "GET /api/users/:userId/ledger?page=1&limit=20&type=EARN|REDEEM"
+        }
+      ]
+    },
+    {
+      "module": "Profile",
+      "priority": "MEDIUM",
+      "screens": [
+        {
+          "name": "Profile",
+          "route": "/(tabs)/profile",
+          "components": [
+            "ProfileHeader (avatar, name, CPF, email)",
+            "EditProfileButton",
+            "ChangePasswordButton",
+            "LogoutButton",
+            "AboutSection",
+            "VersionInfo"
+          ]
+        },
+        {
+          "name": "EditProfile",
+          "route": "/profile/edit",
+          "components": [
+            "NameInput",
+            "PhoneInput",
+            "AddressInput (optional)",
+            "SaveButton",
+            "CancelButton"
+          ],
+          "api_endpoint": "PATCH /api/users/:id"
+        },
+        {
+          "name": "ChangePassword",
+          "route": "/profile/change-password",
+          "components": [
+            "CurrentPasswordInput",
+            "NewPasswordInput",
+            "ConfirmNewPasswordInput",
+            "SaveButton",
+            "CancelButton"
+          ],
+          "api_endpoint": "PATCH /api/users/:id (update passwordHash)"
+        }
+      ]
+    }
+  ],
+
+  "navigation_structure": {
+    "type": "Tab Navigation (bottom tabs)",
+    "tabs": [
+      {
+        "name": "Home",
+        "icon": "home",
+        "route": "/(tabs)/home"
+      },
+      {
+        "name": "Catálogo",
+        "icon": "shopping-bag",
+        "route": "/(tabs)/catalog"
+      },
+      {
+        "name": "Resgates",
+        "icon": "gift",
+        "route": "/(tabs)/redemptions"
+      },
+      {
+        "name": "Histórico",
+        "icon": "list",
+        "route": "/(tabs)/history"
+      },
+      {
+        "name": "Perfil",
+        "icon": "user",
+        "route": "/(tabs)/profile"
+      }
+    ]
+  },
+
+  "api_integration": {
+    "base_url": "http://localhost:3000 (development) ou EXPO_PUBLIC_API_URL",
+    "authentication": "JWT Bearer token in Authorization header",
+    "token_storage": "AsyncStorage (@auth_token, @refresh_token)",
+    "error_handling": "Toast notifications for errors",
+    "endpoints_needed": [
+      "POST /api/auth/login",
+      "POST /api/auth/register",
+      "POST /api/auth/refresh",
+      "POST /api/auth/logout",
+      "GET /api/users/:id",
+      "PATCH /api/users/:id",
+      "GET /api/users/:userId/balance",
+      "GET /api/users/:userId/ledger",
+      "GET /api/rewards",
+      "GET /api/rewards/:id",
+      "POST /api/redemptions",
+      "GET /api/redemptions/me"
+    ]
+  },
+
+  "design_guidelines": {
+    "color_scheme": {
+      "primary": "#10b981 (green - sustainability theme)",
+      "secondary": "#3b82f6 (blue)",
+      "success": "#22c55e",
+      "error": "#ef4444",
+      "warning": "#f59e0b",
+      "background": "#ffffff",
+      "surface": "#f9fafb",
+      "text": "#111827",
+      "text_secondary": "#6b7280"
+    },
+    "typography": {
+      "heading": "System bold",
+      "body": "System regular",
+      "caption": "System regular 12px"
+    },
+    "spacing": "Use multiples of 4 (4, 8, 12, 16, 24, 32)",
+    "border_radius": "8px for cards, 4px for buttons"
+  },
+
+  "offline_support": {
+    "priority": "LOW (Phase 2)",
+    "features": [
+      "Cache user balance locally",
+      "Cache rewards catalog",
+      "Queue redemptions when offline"
+    ]
+  },
+
+  "push_notifications": {
+    "priority": "LOW (Phase 2)",
+    "features": [
+      "Notify when points are added",
+      "Notify when redemption status changes",
+      "Notify when new rewards are available"
+    ]
+  },
+
+  "file_structure": {
+    "root": "apps/mobile/",
+    "structure": [
+      "app/ (Expo Router)",
+      "  ├── (auth)/",
+      "  │   ├── login.tsx",
+      "  │   ├── register.tsx",
+      "  │   └── forgot-password.tsx",
+      "  ├── (tabs)/",
+      "  │   ├── _layout.tsx",
+      "  │   ├── home.tsx",
+      "  │   ├── catalog.tsx",
+      "  │   ├── redemptions.tsx",
+      "  │   ├── history.tsx",
+      "  │   └── profile.tsx",
+      "  ├── reward/",
+      "  │   └── [id].tsx",
+      "  ├── redeem/",
+      "  │   ├── confirm.tsx",
+      "  │   └── success.tsx",
+      "  ├── profile/",
+      "  │   ├── edit.tsx",
+      "  │   └── change-password.tsx",
+      "  └── _layout.tsx",
+      "src/",
+      "  ├── components/",
+      "  │   ├── BalanceCard.tsx",
+      "  │   ├── RewardCard.tsx",
+      "  │   ├── TransactionRow.tsx",
+      "  │   ├── RedemptionCard.tsx",
+      "  │   └── ...",
+      "  ├── api/",
+      "  │   ├── client.ts",
+      "  │   ├── auth.ts",
+      "  │   ├── users.ts",
+      "  │   ├── rewards.ts",
+      "  │   ├── ledger.ts",
+      "  │   └── redemptions.ts",
+      "  ├── contexts/",
+      "  │   └── AuthContext.tsx",
+      "  ├── hooks/",
+      "  │   ├── useAuth.ts",
+      "  │   ├── useBalance.ts",
+      "  │   └── useRewards.ts",
+      "  ├── types/",
+      "  │   └── index.ts",
+      "  └── utils/",
+      "      ├── validation.ts",
+      "      ├── formatters.ts",
+      "      └── storage.ts",
+      "assets/",
+      "  ├── images/",
+      "  └── icons/"
+    ]
+  },
+
+  "testing": {
+    "unit_tests": "Jest + React Native Testing Library",
+    "e2e_tests": "Detox (Phase 2)",
+    "coverage_target": "80%+"
+  },
+
+  "deployment": {
+    "development": "Expo Go app",
+    "production": "EAS Build (Expo Application Services)",
+    "app_stores": "Apple App Store + Google Play Store"
+  }
+}

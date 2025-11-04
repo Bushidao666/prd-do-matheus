@@ -1,0 +1,33 @@
+{
+  "backend": {
+    "type_safety": "pending",
+    "api_contracts": "pending",
+    "error_handling": "pending",
+    "tests": "pending",
+    "build": "pending"
+  },
+  "frontend_admin": {
+    "type_safety": "pending",
+    "component_integration": "pending",
+    "api_integration": "pending",
+    "tests": "pending",
+    "build": "pending"
+  },
+  "mobile": {
+    "type_safety": "pending",
+    "api_integration": "pending",
+    "navigation": "pending",
+    "tests": "pending",
+    "build": "pending"
+  },
+  "database": {
+    "schema_validity": "pending",
+    "migrations": "pending",
+    "seed_data": "pending"
+  },
+  "integration": {
+    "backend_database": "pending",
+    "frontend_backend": "pending",
+    "mobile_backend": "pending"
+  }
+}

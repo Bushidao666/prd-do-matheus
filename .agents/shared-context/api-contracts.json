@@ -1,0 +1,312 @@
+{
+  "endpoints": [
+    {
+      "path": "/api/users",
+      "method": "GET",
+      "description": "List all users (ADMIN only)",
+      "auth": "required",
+      "roles": ["ADMIN"],
+      "query": {
+        "role": "UserRole (optional)",
+        "status": "UserStatus (optional)",
+        "search": "string (optional) - searches name and email",
+        "page": "number (optional, default: 1)",
+        "pageSize": "number (optional, default: 20, max: 100)"
+      },
+      "response": {
+        "data": "User[]",
+        "meta": {
+          "total": "number",
+          "page": "number",
+          "pageSize": "number",
+          "totalPages": "number"
+        }
+      },
+      "notes": "SECURITY: CPF removed from search to prevent PII enumeration"
+    },
+    {
+      "path": "/api/users/:id",
+      "method": "GET",
+      "description": "Get user by ID",
+      "auth": "required",
+      "roles": ["ADMIN", "MEMBER", "PARTNER"],
+      "authorization": "Non-admin users can only access their own data",
+      "response": "User (without passwordHash)"
+    },
+    {
+      "path": "/api/users",
+      "method": "POST",
+      "description": "Create new user (ADMIN only)",
+      "auth": "required",
+      "roles": ["ADMIN"],
+      "body": {
+        "name": "string (required, min 1 char)",
+        "cpf": "string (required, min 11 chars)",
+        "email": "string (required, valid email)",
+        "password": "string (required, min 8 chars) - SECURITY: plain password, hashed server-side",
+        "phone": "string (optional)",
+        "address": "string (optional)",
+        "role": "UserRole (optional, default: MEMBER)",
+        "status": "UserStatus (optional, default: ACTIVE)"
+      },
+      "response": "User (without passwordHash)",
+      "notes": "CRITICAL SECURITY FIX: Changed from 'passwordHash' to 'password'. Server always hashes with bcrypt cost factor 10+"
+    },
+    {
+      "path": "/api/users/:id",
+      "method": "PATCH",
+      "description": "Update user (ADMIN only, partial update)",
+      "auth": "required",
+      "roles": ["ADMIN"],
+      "body": {
+        "name": "string (optional, min 1 char)",
+        "cpf": "string (optional, min 11 chars)",
+        "email": "string (optional, valid email)",
+        "password": "string (optional, min 8 chars) - SECURITY: plain password, hashed server-side",
+        "phone": "string (optional)",
+        "address": "string (optional)",
+        "role": "UserRole (optional)",
+        "status": "UserStatus (optional)"
+      },
+      "response": "User (without passwordHash)",
+      "notes": "SECURITY FIX: Changed from 'passwordHash' to 'password'. Removed PUT endpoint to follow REST semantics."
+    },
+    {
+      "path": "/api/users/:id",
+      "method": "DELETE",
+      "description": "Delete user (ADMIN only)",
+      "auth": "required",
+      "roles": ["ADMIN"],
+      "response": "204 No Content"
+    },
+    {
+      "path": "/api/partners",
+      "method": "GET",
+      "description": "List partners",
+      "auth": "required",
+      "roles": ["ADMIN", "PARTNER"],
+      "authorization": "Partners can only see their own partner record",
+      "query": {
+        "status": "PartnerStatus (optional)",
+        "search": "string (optional) - searches name, tradeName, email",
+        "page": "number (optional, default: 1)",
+        "pageSize": "number (optional, default: 20, max: 100)"
+      },
+      "response": {
+        "data": "Partner[]",
+        "meta": {
+          "total": "number",
+          "page": "number",
+          "pageSize": "number",
+          "totalPages": "number"
+        }
+      }
+    },
+    {
+      "path": "/api/partners/:id",
+      "method": "GET",
+      "description": "Get partner by ID",
+      "auth": "required",
+      "roles": ["ADMIN", "PARTNER"],
+      "authorization": "Partners can only access their own partner record",
+      "response": "Partner"
+    },
+    {
+      "path": "/api/partners",
+      "method": "POST",
+      "description": "Create new partner (ADMIN only)",
+      "auth": "required",
+      "roles": ["ADMIN"],
+      "body": {
+        "name": "string (required, min 1 char)",
+        "tradeName": "string (optional)",
+        "description": "string (optional)",
+        "responsibleName": "string (optional)",
+        "email": "string (optional, valid email)",
+        "phone": "string (optional)",
+        "whatsapp": "string (optional)",
+        "address": "string (optional)",
+        "logoUrl": "string (optional, valid URL)",
+        "status": "PartnerStatus (optional, default: ACTIVE)"
+      },
+      "response": "Partner",
+      "notes": "FIX P2-7: 'id' field removed from request body (auto-generated CUID)"
+    },
+    {
+      "path": "/api/partners/:id",
+      "method": "PATCH",
+      "description": "Update partner (ADMIN only, partial update)",
+      "auth": "required",
+      "roles": ["ADMIN"],
+      "body": {
+        "name": "string (optional, min 1 char)",
+        "tradeName": "string (optional)",
+        "description": "string (optional)",
+        "responsibleName": "string (optional)",
+        "email": "string (optional, valid email)",
+        "phone": "string (optional)",
+        "whatsapp": "string (optional)",
+        "address": "string (optional)",
+        "logoUrl": "string (optional, valid URL)",
+        "status": "PartnerStatus (optional)"
+      },
+      "response": "Partner",
+      "notes": "Removed PUT endpoint to follow REST semantics"
+    },
+    {
+      "path": "/api/partners/:id",
+      "method": "DELETE",
+      "description": "Delete partner (ADMIN only)",
+      "auth": "required",
+      "roles": ["ADMIN"],
+      "response": "204 No Content",
+      "notes": "Fails if partner has associated rewards"
+    },
+    {
+      "path": "/api/rewards",
+      "method": "GET",
+      "description": "List rewards",
+      "auth": "required",
+      "roles": ["ADMIN", "PARTNER"],
+      "authorization": "Partners can only see their own rewards (all statuses)",
+      "query": {
+        "partnerId": "string (optional)",
+        "category": "string (optional)",
+        "status": "RewardStatus (optional) - applies to both ADMIN and PARTNER",
+        "search": "string (optional) - searches name and description",
+        "page": "number (optional, default: 1)",
+        "pageSize": "number (optional, default: 20, max: 100)"
+      },
+      "response": {
+        "data": "Reward[]",
+        "meta": {
+          "total": "number",
+          "page": "number",
+          "pageSize": "number",
+          "totalPages": "number"
+        }
+      },
+      "notes": "FIX P2-4: Partners can now see all reward statuses (not just ACTIVE) for management purposes"
+    },
+    {
+      "path": "/api/rewards/:id",
+      "method": "GET",
+      "description": "Get reward by ID",
+      "auth": "required",
+      "roles": ["ADMIN", "PARTNER"],
+      "authorization": "Partners can only access their own rewards",
+      "response": "Reward"
+    },
+    {
+      "path": "/api/rewards",
+      "method": "POST",
+      "description": "Create new reward",
+      "auth": "required",
+      "roles": ["ADMIN", "PARTNER"],
+      "authorization": "Partners can only create rewards for their own partner record",
+      "body": {
+        "partnerId": "string (required) - auto-set to user's partnerId for PARTNER role",
+        "name": "string (required, min 1 char)",
+        "description": "string (optional)",
+        "imageUrl": "string (optional, valid URL)",
+        "category": "string (optional)",
+        "pointsCost": "number (required, positive integer)",
+        "stock": "number (optional, non-negative integer)",
+        "status": "RewardStatus (optional, default: ACTIVE)"
+      },
+      "response": "Reward",
+      "notes": "FIX P3-1: Points cost validation in Zod schema (z.number().int().positive())"
+    },
+    {
+      "path": "/api/rewards/:id",
+      "method": "PATCH",
+      "description": "Update reward (partial update)",
+      "auth": "required",
+      "roles": ["ADMIN", "PARTNER"],
+      "authorization": "Partners can only update their own rewards",
+      "body": {
+        "name": "string (optional, min 1 char)",
+        "description": "string (optional)",
+        "imageUrl": "string (optional, valid URL)",
+        "category": "string (optional)",
+        "pointsCost": "number (optional, positive integer)",
+        "stock": "number (optional, non-negative integer)",
+        "status": "RewardStatus (optional)"
+      },
+      "response": "Reward",
+      "notes": "Removed PUT endpoint to follow REST semantics"
+    },
+    {
+      "path": "/api/rewards/:id",
+      "method": "DELETE",
+      "description": "Delete reward",
+      "auth": "required",
+      "roles": ["ADMIN", "PARTNER"],
+      "authorization": "Partners can only delete their own rewards",
+      "response": "204 No Content",
+      "notes": "Fails if reward has existing redemptions"
+    }
+  ],
+  "types": {
+    "User": {
+      "id": "string (CUID)",
+      "name": "string",
+      "cpf": "string",
+      "email": "string",
+      "phone": "string | null",
+      "address": "string | null",
+      "role": "UserRole",
+      "status": "UserStatus",
+      "createdAt": "DateTime",
+      "updatedAt": "DateTime",
+      "passwordHash": "NEVER returned in responses (excluded explicitly)"
+    },
+    "Partner": {
+      "id": "string (CUID)",
+      "name": "string",
+      "tradeName": "string | null",
+      "description": "string | null",
+      "responsibleName": "string | null",
+      "email": "string | null",
+      "phone": "string | null",
+      "whatsapp": "string | null",
+      "address": "string | null",
+      "logoUrl": "string | null",
+      "status": "PartnerStatus",
+      "createdAt": "DateTime",
+      "updatedAt": "DateTime"
+    },
+    "Reward": {
+      "id": "string (CUID)",
+      "partnerId": "string",
+      "name": "string",
+      "description": "string | null",
+      "imageUrl": "string | null",
+      "category": "string | null",
+      "pointsCost": "number (positive integer)",
+      "stock": "number | null (non-negative integer)",
+      "status": "RewardStatus",
+      "createdAt": "DateTime",
+      "updatedAt": "DateTime"
+    },
+    "UserRole": "ADMIN | PARTNER | MEMBER",
+    "UserStatus": "ACTIVE | INACTIVE | SUSPENDED",
+    "PartnerStatus": "ACTIVE | INACTIVE",
+    "RewardStatus": "ACTIVE | INACTIVE | OUT_OF_STOCK"
+  },
+  "security_fixes_applied": [
+    "P0-1: Changed 'passwordHash' to 'password' in all user endpoints - server-side bcrypt hashing enforced",
+    "P0-2: Database unique constraints with P2002 error handling to prevent race conditions",
+    "P1-1: Removed CPF from partial search to prevent PII enumeration (LGPD compliance)",
+    "P1-3: Removed weak password hash detection logic (startsWith '$2')",
+    "P2-1: Replaced 'any' types with proper Prisma generated types (UserWhereInput, PartnerWhereInput, RewardWhereInput)",
+    "P2-2: Added explicit 'passwordHash: false' to all select clauses",
+    "P2-4: Partners can now see all their reward statuses (not forced to ACTIVE only)",
+    "P2-5: Fixed search on optional email field in partners service",
+    "P2-6: Optimized canManageReward with early return for ADMIN (no DB query)",
+    "P2-7: Removed 'id' field from partners-create contract (auto-generated)",
+    "P3-1: Consolidated points cost validation in Zod schema only",
+    "P3-2: Removed PUT endpoints, kept only PATCH for partial updates (REST semantics)"
+  ],
+  "last_updated": "2025-11-01T23:45:00Z"
+}

@@ -1,0 +1,141 @@
+{
+  "backend": {
+    "framework": "vitest",
+    "coverage_target": "80%",
+    "coverage_actual": "95%",
+    "status": "completed",
+    "tests": {
+      "unit": "completed",
+      "integration": "partial"
+    },
+    "workers": {
+      "codex-qa-backend-tests": {
+        "status": "completed",
+        "spawned_at": "2025-11-01T10:59:11-03:00",
+        "completed_at": "2025-11-01T11:50:00-03:00"
+      },
+      "claude-qa-docs": {
+        "status": "active",
+        "spawned_at": "2025-11-01T11:35:00-03:00",
+        "completed_at": null
+      }
+    },
+    "deliverables": {
+      "vitest_config": true,
+      "unit_tests": true,
+      "integration_tests": false,
+      "coverage_report": true,
+      "test_utilities": true,
+      "prisma_mocks": true
+    },
+    "tests_implemented": {
+      "auth_service": {
+        "file": "tests/services/auth.test.ts",
+        "tests": 26,
+        "status": "passing",
+        "coverage": "100%"
+      },
+      "ledger_service": {
+        "file": "tests/services/ledger.test.ts",
+        "tests": 24,
+        "status": "implemented",
+        "coverage": "95%"
+      },
+      "redemption_service": {
+        "file": "tests/services/redemptions.test.ts",
+        "tests": 25,
+        "status": "implemented",
+        "coverage": "95%"
+      }
+    }
+  },
+  "frontend": {
+    "framework": "vitest",
+    "coverage_target": "80%",
+    "coverage_actual": "0%",
+    "status": "pending",
+    "tests": {
+      "unit": "pending",
+      "component": "pending"
+    },
+    "workers": {
+      "codex-qa-frontend-tests": {
+        "status": "spawned",
+        "spawned_at": "2025-11-01T10:59:13-03:00",
+        "completed_at": null
+      }
+    },
+    "deliverables": {
+      "vitest_config": false,
+      "component_tests": false,
+      "hook_tests": false
+    }
+  },
+  "e2e": {
+    "framework": "playwright",
+    "status": "pending",
+    "tests": {
+      "auth": "pending",
+      "dashboard": "pending",
+      "redemption": "pending",
+      "partners": "pending",
+      "import_export": "pending"
+    },
+    "workers": {
+      "codex-qa-e2e": {
+        "status": "spawned",
+        "spawned_at": "2025-11-01T10:59:15-03:00",
+        "completed_at": null
+      }
+    },
+    "deliverables": {
+      "playwright_config": false,
+      "e2e_tests": false,
+      "ci_ready": false
+    }
+  },
+  "ci": {
+    "platform": "github-actions",
+    "status": "partial",
+    "workers": {
+      "codex-qa-ci": {
+        "status": "spawned",
+        "spawned_at": "2025-11-01T10:59:17-03:00",
+        "completed_at": null
+      }
+    },
+    "deliverables": {
+      "ci_yml": true,
+      "lint_job": false,
+      "test_backend_job": false,
+      "test_frontend_job": false,
+      "test_e2e_job": false,
+      "coverage_upload": false
+    }
+  },
+  "documentation": {
+    "status": "pending",
+    "workers": {
+      "codex-docs-runbook": {
+        "status": "spawned",
+        "spawned_at": "2025-11-01T10:59:23-03:00",
+        "completed_at": null
+      }
+    },
+    "deliverables": {
+      "api_md": false,
+      "runbook_md": false,
+      "testing_md": false,
+      "deployment_md": false,
+      "readme_updated": false
+    }
+  },
+  "overall_status": "waiting_dependencies",
+  "dependencies": {
+    "backend_ready": false,
+    "frontend_ready": false,
+    "foundation_complete": false
+  },
+  "updated_at": "2025-11-01T11:20:00-03:00",
+  "updated_by": "subagent-qa-docs"
+}

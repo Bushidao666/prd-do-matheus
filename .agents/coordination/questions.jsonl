@@ -1,0 +1,1 @@
+{"from": "database-setup-agent", "to": "main-orchestrator", "question": "Docker permission issue: User obushido is not in the docker group. Need to run: sudo usermod -aG docker obushido && newgrp docker. Can you execute this or provide guidance?", "priority": "high", "timestamp": "2025-11-01T15:35:00Z", "blocking": true}

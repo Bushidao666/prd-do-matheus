@@ -1,0 +1,11 @@
+{"worker":"gemini-fix-redemptions-dispatch","timestamp":"2025-11-01T23:45:42-03:00","fixes":[
+  {"issue":"P0-1-dispatch-failure-no-rollback","status":"fixed","timestamp":"2025-11-01T23:45:42-03:00"},
+  {"issue":"P0-3-duplicate-dispatch-possible","status":"fixed","timestamp":"2025-11-01T23:45:42-03:00"},
+  {"issue":"P1-4-template-injection-whatsapp","status":"fixed","timestamp":"2025-11-01T23:45:42-03:00"},
+  {"issue":"P1-6-smtp-header-injection","status":"fixed","timestamp":"2025-11-01T23:45:42-03:00"},
+  {"issue":"P2-6-type-errors-status-enums","status":"fixed","timestamp":"2025-11-01T23:45:42-03:00"},
+  {"issue":"P2-7-prisma-singleton-not-used","status":"fixed","timestamp":"2025-11-01T23:45:42-03:00"},
+  {"issue":"P2-8-sequential-batch-dispatch","status":"fixed","timestamp":"2025-11-01T23:45:42-03:00"},
+  {"issue":"P2-9-missing-status-update-dispatch","status":"fixed","timestamp":"2025-11-01T23:45:42-03:00"},
+  {"issue":"P3-10-missing-database-constraints","status":"fixed","timestamp":"2025-11-01T23:45:42-03:00"},
+  {}]}

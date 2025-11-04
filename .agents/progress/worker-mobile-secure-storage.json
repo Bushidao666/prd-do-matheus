@@ -1,0 +1,11 @@
+{
+  "agent": "worker-mobile-secure-storage",
+  "status": "running",
+  "pid": 35513,
+  "log_file": ".agents/logs/worker-mobile-secure-storage.log",
+  "prompt_file": "prompts/workers/mobile-secure-storage.md",
+  "args": "-y --model gemini-1.5-flash",
+  "timeout_ms": 3600000,
+  "started_at": "2025-11-01T23:43:44-03:00",
+  "last_updated": "2025-11-01T23:43:44-03:00"
+}

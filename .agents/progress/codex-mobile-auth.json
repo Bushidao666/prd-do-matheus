@@ -1,0 +1,8 @@
+{
+  "agent": "codex-mobile-auth",
+  "status": "running",
+  "pid": 137398,
+  "log": ".agents/logs/codex-mobile-auth.log",
+  "timeout_ms": 1800000,
+  "last_updated": "2025-11-01T11:05:43-03:00"
+}

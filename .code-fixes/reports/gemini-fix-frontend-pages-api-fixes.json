@@ -1,0 +1,13 @@
+{"worker":"gemini-fix-frontend-pages-api","fixes":[
+{"issue":"P0-1-type-mismatch-pageCount-totalPages","status":"queued","timestamp":"2025-11-01T23:39:40-03:00"},
+{"issue":"P0-2-missing-error-handling-handleConfirmRedemption","status":"queued","timestamp":"2025-11-01T23:39:40-03:00"},
+{"issue":"P0-3-race-condition-fetchUsers","status":"queued","timestamp":"2025-11-01T23:39:40-03:00"},
+{"issue":"P0-4-missing-enum-TXT-DispatchChannel","status":"queued","timestamp":"2025-11-01T23:39:40-03:00"},
+{"issue":"P0-5-wrong-password-field","status":"queued","timestamp":"2025-11-01T23:39:40-03:00"},
+{"issue":"P1-6-imports-no-zod-validation","status":"queued","timestamp":"2025-11-01T23:39:40-03:00"},
+{"issue":"P1-7-promise-all-no-resilience","status":"queued","timestamp":"2025-11-01T23:39:40-03:00"},
+{"issue":"P1-8-client-side-pagination-broken","status":"queued","timestamp":"2025-11-01T23:39:40-03:00"},
+{"issue":"P1-9-contract-mismatches","status":"queued","timestamp":"2025-11-01T23:39:40-03:00"},
+{"issue":"P2-14-performance-optimizations","status":"queued","timestamp":"2025-11-01T23:39:40-03:00"},
+{"issue":"P3-21-code-cleanup","status":"queued","timestamp":"2025-11-01T23:39:40-03:00"},
+{}]}

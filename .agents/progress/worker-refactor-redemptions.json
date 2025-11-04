@@ -1,0 +1,11 @@
+{
+  "agent": "worker-refactor-redemptions",
+  "status": "running",
+  "pid": 36654,
+  "log_file": ".agents/logs/worker-refactor-redemptions.log",
+  "prompt_file": "prompts/workers/refactor-redemptions.md",
+  "args": "-y --model gemini-2.5-pro",
+  "timeout_ms": 3600000,
+  "started_at": "2025-11-01T23:44:41-03:00",
+  "last_updated": "2025-11-01T23:44:41-03:00"
+}

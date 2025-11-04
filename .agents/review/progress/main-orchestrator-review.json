@@ -1,0 +1,6 @@
+{
+  "agent": "main-orchestrator-review",
+  "status": "initializing",
+  "phase": "setup",
+  "started_at": "$(date -Iseconds)"
+}

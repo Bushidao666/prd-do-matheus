@@ -1,0 +1,77 @@
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: app
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - '5432:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  api:
+    image: node:22-alpine
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    working_dir: /workspace
+    environment:
+      NODE_ENV: development
+      HOST: '0.0.0.0'
+      PORT: 3000
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/app?schema=public
+      NPM_CONFIG_CACHE: /workspace/.npm-cache
+      NEXT_TELEMETRY_DISABLED: '1'
+    ports:
+      - '3000:3000'
+    volumes:
+      - .:/workspace
+      - node_modules:/workspace/node_modules
+      - npm_cache:/workspace/.npm-cache
+    command: >
+      sh -c "
+        npm install --include-workspace-root --workspaces --no-audit --no-fund &&
+        npm run dev:api
+      "
+    tty: true
+
+  web:
+    image: node:22-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+    working_dir: /workspace
+    environment:
+      NODE_ENV: development
+      HOST: '0.0.0.0'
+      PORT: 3001
+      NEXT_PUBLIC_API_BASE_URL: http://api:3000
+      NPM_CONFIG_CACHE: /workspace/.npm-cache
+      NEXT_TELEMETRY_DISABLED: '1'
+    ports:
+      - '3001:3001'
+    volumes:
+      - .:/workspace
+      - node_modules:/workspace/node_modules
+      - npm_cache:/workspace/.npm-cache
+    command: >
+      sh -c "
+        while [ ! -d node_modules ]; do sleep 1; done &&
+        npm run dev:web
+      "
+    tty: true
+
+volumes:
+  postgres_data:
+  node_modules:
+  npm_cache:

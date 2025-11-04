@@ -1,0 +1,11 @@
+{
+  "agent": "worker-docker-fix",
+  "status": "running",
+  "pid": 36059,
+  "log_file": ".agents/logs/worker-docker-fix.log",
+  "prompt_file": "prompts/workers/docker-fix.md",
+  "args": "-y --model gemini-1.5-flash",
+  "timeout_ms": 3600000,
+  "started_at": "2025-11-01T23:44:11-03:00",
+  "last_updated": "2025-11-01T23:44:11-03:00"
+}

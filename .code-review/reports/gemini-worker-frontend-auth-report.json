@@ -1,0 +1,62 @@
+[
+  {
+    "file": "/home/obushido/prd-do-matheus/apps/admin/lib/auth/types.ts",
+    "status": "analyzed",
+    "timestamp": "2025-11-01T23:05:41-03:00",
+    "findings": []
+  },
+  {
+    "file": "/home/obushido/prd-do-matheus/apps/admin/lib/auth/session.ts",
+    "status": "analyzed",
+    "timestamp": "2025-11-01T23:05:41-03:00",
+    "findings": []
+  },
+  {
+    "file": "/home/obushido/prd-do-matheus/apps/admin/lib/auth/api.ts",
+    "status": "analyzed",
+    "timestamp": "2025-11-01T23:05:41-03:00",
+    "findings": []
+  },
+  {
+    "file": "/home/obushido/prd-do-matheus/apps/admin/lib/auth/hooks.ts",
+    "status": "analyzed",
+    "timestamp": "2025-11-01T23:05:41-03:00",
+    "findings": []
+  },
+  {
+    "file": "/home/obushido/prd-do-matheus/apps/admin/components/providers/auth-provider.tsx",
+    "status": "analyzed",
+    "timestamp": "2025-11-01T23:05:41-03:00",
+    "findings": []
+  },
+  {
+    "file": "/home/obushido/prd-do-matheus/apps/admin/components/layout/app-shell.tsx",
+    "status": "analyzed",
+    "timestamp": "2025-11-01T23:05:41-03:00",
+    "findings": []
+  },
+  {
+    "file": "/home/obushido/prd-do-matheus/apps/admin/app/(auth)/login/page.tsx",
+    "status": "analyzed",
+    "timestamp": "2025-11-01T23:05:41-03:00",
+    "findings": []
+  },
+  {
+    "file": "/home/obushido/prd-do-matheus/apps/admin/app/api/session/route.ts",
+    "status": "analyzed",
+    "timestamp": "2025-11-01T23:05:41-03:00",
+    "findings": []
+  },
+  {
+    "file": "/home/obushido/prd-do-matheus/apps/admin/middleware.ts",
+    "status": "analyzed",
+    "timestamp": "2025-11-01T23:05:41-03:00",
+    "findings": []
+  },
+  {
+    "file": "/home/obushido/prd-do-matheus/apps/admin/lib/api/client.ts",
+    "status": "analyzed",
+    "timestamp": "2025-11-01T23:05:41-03:00",
+    "findings": []
+  }
+]

@@ -1,0 +1,1104 @@
+{
+  "plan_version": "1.0.0",
+  "created_at": "2025-11-01T12:55:00-03:00",
+  "total_duration": "6 weeks",
+  "start_date": "2025-11-04",
+  "end_date": "2025-12-15",
+
+  "sprints": [
+    {
+      "sprint_number": 1,
+      "name": "P0 Blockers - TypeScript & Build Fixes",
+      "duration": "1 week",
+      "start_date": "2025-11-04",
+      "end_date": "2025-11-10",
+      "priority": "CRITICAL",
+      "focus": "Resolve all TypeScript errors and get all apps building successfully",
+
+      "goals": [
+        "Fix all 166 frontend TypeScript errors",
+        "Fix all 116 mobile TypeScript errors",
+        "Fix 25 failing backend tests",
+        "Get all 3 apps building without errors",
+        "Setup PostgreSQL database"
+      ],
+
+      "tasks": [
+        {
+          "day": "Monday (11/04)",
+          "agent": "frontend-fix-agent",
+          "tasks": [
+            {
+              "task": "Fix shadcn/ui Select component exports",
+              "files_affected": 40,
+              "estimated_hours": 2,
+              "approach": "Add missing exports to components/ui/select.tsx"
+            },
+            {
+              "task": "Fix BadgeVariant type mismatches",
+              "files_affected": 10,
+              "estimated_hours": 1,
+              "approach": "Change 'BadgeVariants' to 'variants' globally"
+            },
+            {
+              "task": "Remove duplicate React imports",
+              "files_affected": 3,
+              "estimated_hours": 0.5,
+              "approach": "Automated script to find and remove duplicates"
+            }
+          ],
+          "deliverable": "~53 of 166 errors fixed"
+        },
+        {
+          "day": "Tuesday (11/05)",
+          "agent": "frontend-fix-agent",
+          "tasks": [
+            {
+              "task": "Fix API client method overload conflicts",
+              "files_affected": 5,
+              "estimated_hours": 3,
+              "approach": "Consolidate method signatures, remove conflicts"
+            },
+            {
+              "task": "Fix PostCSS config",
+              "files_affected": 1,
+              "estimated_hours": 0.5,
+              "approach": "Rename to .mjs or use module.exports"
+            },
+            {
+              "task": "Fix remaining frontend TypeScript errors",
+              "files_affected": "~50",
+              "estimated_hours": 4,
+              "approach": "Manual fixes for remaining errors"
+            }
+          ],
+          "deliverable": "All 166 frontend errors fixed"
+        },
+        {
+          "day": "Wednesday (11/06)",
+          "agent": "mobile-fix-agent",
+          "tasks": [
+            {
+              "task": "Install all mobile dependencies",
+              "estimated_hours": 1,
+              "command": "cd apps/mobile && npm install"
+            },
+            {
+              "task": "Verify Expo SDK compatibility",
+              "estimated_hours": 1,
+              "approach": "Check package.json for version conflicts"
+            },
+            {
+              "task": "Fix post-install TypeScript errors",
+              "files_affected": "~40",
+              "estimated_hours": 5,
+              "approach": "Fix import paths, type mismatches"
+            }
+          ],
+          "deliverable": "~80 of 116 mobile errors fixed"
+        },
+        {
+          "day": "Thursday (11/07)",
+          "agent": "mobile-fix-agent",
+          "tasks": [
+            {
+              "task": "Fix remaining mobile TypeScript errors",
+              "files_affected": "~35",
+              "estimated_hours": 4,
+              "approach": "Manual fixes for remaining errors"
+            },
+            {
+              "task": "Test mobile app launch",
+              "estimated_hours": 2,
+              "command": "npx expo start"
+            },
+            {
+              "task": "Test on iOS simulator",
+              "estimated_hours": 1,
+              "validation": "App loads without crashes"
+            },
+            {
+              "task": "Test on Android emulator",
+              "estimated_hours": 1,
+              "validation": "App loads without crashes"
+            }
+          ],
+          "deliverable": "All 116 mobile errors fixed, app launches successfully"
+        },
+        {
+          "day": "Friday (11/08)",
+          "agent": "backend-test-fix-agent",
+          "tasks": [
+            {
+              "task": "Refactor RedemptionService to class-based",
+              "files_affected": 1,
+              "estimated_hours": 3,
+              "approach": "Convert functional exports to class methods"
+            },
+            {
+              "task": "Update route handlers to use class instance",
+              "files_affected": 1,
+              "estimated_hours": 1,
+              "approach": "Update dependency injection"
+            },
+            {
+              "task": "Run backend tests",
+              "estimated_hours": 1,
+              "command": "npm test -- redemption.service.test.ts",
+              "validation": "All 25 tests passing"
+            },
+            {
+              "task": "Setup PostgreSQL via Docker",
+              "estimated_hours": 1,
+              "command": "docker-compose up -d postgres"
+            },
+            {
+              "task": "Run Prisma migrations",
+              "estimated_hours": 1,
+              "command": "npx prisma migrate deploy"
+            },
+            {
+              "task": "Seed database with test data",
+              "estimated_hours": 0.5,
+              "command": "npx prisma db seed"
+            }
+          ],
+          "deliverable": "All backend tests passing, database ready"
+        }
+      ],
+
+      "validation": {
+        "frontend": "npx tsc --noEmit (0 errors), npm run build (success)",
+        "mobile": "npx tsc --noEmit (0 errors), npx expo start (success)",
+        "backend": "npm test (100% passing), build successful",
+        "database": "PostgreSQL running, migrations applied, seed data loaded"
+      },
+
+      "success_metrics": {
+        "typescript_errors": 0,
+        "build_success_rate": "100%",
+        "test_pass_rate": "100%",
+        "apps_deployable": 3
+      },
+
+      "risks": [
+        {
+          "risk": "Hidden dependencies in frontend fixes",
+          "mitigation": "Incremental commits, test after each batch of fixes",
+          "probability": "MEDIUM"
+        },
+        {
+          "risk": "Mobile dependencies have version conflicts",
+          "mitigation": "Use exact versions from Expo template",
+          "probability": "LOW"
+        }
+      ]
+    },
+
+    {
+      "sprint_number": 2,
+      "name": "Testing Infrastructure & Initial Tests",
+      "duration": "1 week",
+      "start_date": "2025-11-11",
+      "end_date": "2025-11-17",
+      "priority": "HIGH",
+      "focus": "Setup testing infrastructure and write initial test suites",
+
+      "goals": [
+        "Setup frontend testing (Vitest + RTL)",
+        "Setup mobile testing (Jest + RNTL)",
+        "Write 40 frontend component tests",
+        "Write 30 mobile component tests",
+        "Reach 40% coverage on frontend",
+        "Reach 40% coverage on mobile"
+      ],
+
+      "tasks": [
+        {
+          "day": "Monday (11/11)",
+          "agent": "testing-infrastructure-agent",
+          "tasks": [
+            {
+              "task": "Install frontend testing dependencies",
+              "estimated_hours": 1,
+              "command": "cd apps/admin && npm install -D vitest @vitest/ui @testing-library/react @testing-library/jest-dom @testing-library/user-event jsdom"
+            },
+            {
+              "task": "Create vitest.config.ts for frontend",
+              "estimated_hours": 1,
+              "file": "apps/admin/vitest.config.ts"
+            },
+            {
+              "task": "Create test setup file",
+              "estimated_hours": 1,
+              "file": "apps/admin/tests/setup.ts"
+            },
+            {
+              "task": "Setup MSW for API mocking",
+              "estimated_hours": 2,
+              "files": ["tests/mocks/handlers.ts", "tests/mocks/server.ts"]
+            },
+            {
+              "task": "Create test utilities",
+              "estimated_hours": 2,
+              "files": ["tests/utils/render.tsx", "tests/utils/test-data.ts"]
+            }
+          ],
+          "deliverable": "Frontend testing infrastructure ready"
+        },
+        {
+          "day": "Tuesday (11/12)",
+          "agent": "frontend-testing-agent",
+          "tasks": [
+            {
+              "task": "Write tests for BalanceCard component",
+              "estimated_tests": 3,
+              "estimated_hours": 1.5
+            },
+            {
+              "task": "Write tests for RewardCard component",
+              "estimated_tests": 4,
+              "estimated_hours": 2
+            },
+            {
+              "task": "Write tests for TransactionRow component",
+              "estimated_tests": 3,
+              "estimated_hours": 1.5
+            },
+            {
+              "task": "Write tests for RedemptionCard component",
+              "estimated_tests": 3,
+              "estimated_hours": 1.5
+            },
+            {
+              "task": "Write tests for UserTable component",
+              "estimated_tests": 4,
+              "estimated_hours": 2
+            }
+          ],
+          "deliverable": "17 component tests written"
+        },
+        {
+          "day": "Wednesday (11/13)",
+          "agent": "frontend-testing-agent",
+          "tasks": [
+            {
+              "task": "Write tests for CreateUserDialog",
+              "estimated_tests": 5,
+              "estimated_hours": 2.5
+            },
+            {
+              "task": "Write tests for EditUserDialog",
+              "estimated_tests": 4,
+              "estimated_hours": 2
+            },
+            {
+              "task": "Write tests for CreatePartnerDialog",
+              "estimated_tests": 5,
+              "estimated_hours": 2.5
+            },
+            {
+              "task": "Write tests for CreateRewardDialog",
+              "estimated_tests": 5,
+              "estimated_hours": 2.5
+            }
+          ],
+          "deliverable": "19 dialog tests written, total 36 frontend tests"
+        },
+        {
+          "day": "Thursday (11/14)",
+          "agent": "testing-infrastructure-agent",
+          "tasks": [
+            {
+              "task": "Install mobile testing dependencies",
+              "estimated_hours": 1,
+              "command": "cd apps/mobile && npm install -D jest @testing-library/react-native @testing-library/jest-native"
+            },
+            {
+              "task": "Create jest.config.js for mobile",
+              "estimated_hours": 1,
+              "file": "apps/mobile/jest.config.js"
+            },
+            {
+              "task": "Create test setup file",
+              "estimated_hours": 1,
+              "file": "apps/mobile/tests/setup.ts"
+            },
+            {
+              "task": "Setup API mocks",
+              "estimated_hours": 2,
+              "files": ["tests/mocks/api.ts", "tests/mocks/async-storage.ts"]
+            },
+            {
+              "task": "Create test utilities",
+              "estimated_hours": 2,
+              "files": ["tests/utils/render.tsx", "tests/utils/test-data.ts"]
+            }
+          ],
+          "deliverable": "Mobile testing infrastructure ready"
+        },
+        {
+          "day": "Friday (11/15)",
+          "agent": "mobile-testing-agent",
+          "tasks": [
+            {
+              "task": "Write tests for mobile BalanceCard",
+              "estimated_tests": 3,
+              "estimated_hours": 1.5
+            },
+            {
+              "task": "Write tests for mobile RewardCard",
+              "estimated_tests": 4,
+              "estimated_hours": 2
+            },
+            {
+              "task": "Write tests for mobile TransactionRow",
+              "estimated_tests": 3,
+              "estimated_hours": 1.5
+            },
+            {
+              "task": "Write tests for LoginForm",
+              "estimated_tests": 5,
+              "estimated_hours": 2.5
+            },
+            {
+              "task": "Write tests for RegisterForm",
+              "estimated_tests": 5,
+              "estimated_hours": 2.5
+            }
+          ],
+          "deliverable": "20 mobile tests written"
+        }
+      ],
+
+      "validation": {
+        "frontend": "npm test (36+ tests passing), npm run test:coverage (40%+)",
+        "mobile": "npm test (20+ tests passing), npm run test:coverage (30%+)"
+      },
+
+      "success_metrics": {
+        "frontend_tests": ">=36",
+        "mobile_tests": ">=20",
+        "frontend_coverage": ">=40%",
+        "mobile_coverage": ">=30%",
+        "all_tests_passing": true
+      }
+    },
+
+    {
+      "sprint_number": 3,
+      "name": "Expand Test Coverage to 70%+",
+      "duration": "1 week",
+      "start_date": "2025-11-18",
+      "end_date": "2025-11-24",
+      "priority": "HIGH",
+      "focus": "Write comprehensive test suites to reach 70%+ coverage",
+
+      "goals": [
+        "Write 60 more frontend tests (total 100)",
+        "Write 50 more mobile tests (total 70)",
+        "Reach 70% coverage on frontend",
+        "Reach 70% coverage on mobile",
+        "Setup E2E testing framework"
+      ],
+
+      "tasks": [
+        {
+          "day": "Monday-Tuesday (11/18-11/19)",
+          "agent": "frontend-testing-agent",
+          "tasks": [
+            {
+              "task": "Write page tests for Dashboard",
+              "estimated_tests": 6,
+              "estimated_hours": 4
+            },
+            {
+              "task": "Write page tests for Users List",
+              "estimated_tests": 8,
+              "estimated_hours": 5
+            },
+            {
+              "task": "Write page tests for Partners List",
+              "estimated_tests": 8,
+              "estimated_hours": 5
+            },
+            {
+              "task": "Write page tests for Rewards List",
+              "estimated_tests": 8,
+              "estimated_hours": 5
+            }
+          ],
+          "deliverable": "30 page tests written"
+        },
+        {
+          "day": "Wednesday (11/20)",
+          "agent": "frontend-testing-agent",
+          "tasks": [
+            {
+              "task": "Write API client tests",
+              "estimated_tests": 18,
+              "estimated_hours": 7,
+              "coverage": "authApi, usersApi, partnersApi, rewardsApi, redemptionsApi, ledgerApi"
+            }
+          ],
+          "deliverable": "18 API client tests written"
+        },
+        {
+          "day": "Thursday (11/21)",
+          "agent": "frontend-testing-agent",
+          "tasks": [
+            {
+              "task": "Write integration tests for user workflows",
+              "estimated_tests": 8,
+              "estimated_hours": 6,
+              "scenarios": ["Create user flow", "Edit user flow", "Delete user flow", "Import users flow"]
+            }
+          ],
+          "deliverable": "8 integration tests, frontend at 70%+ coverage"
+        },
+        {
+          "day": "Friday (11/22)",
+          "agent": "mobile-testing-agent",
+          "tasks": [
+            {
+              "task": "Write screen tests for Login/Register",
+              "estimated_tests": 8,
+              "estimated_hours": 5
+            },
+            {
+              "task": "Write screen tests for Dashboard",
+              "estimated_tests": 6,
+              "estimated_hours": 4
+            },
+            {
+              "task": "Write screen tests for Catalog",
+              "estimated_tests": 8,
+              "estimated_hours": 5
+            },
+            {
+              "task": "Write screen tests for RewardDetail",
+              "estimated_tests": 6,
+              "estimated_hours": 4
+            }
+          ],
+          "deliverable": "28 screen tests written"
+        },
+        {
+          "day": "Weekend (11/23-11/24)",
+          "agent": "mobile-testing-agent",
+          "tasks": [
+            {
+              "task": "Write API client tests for mobile",
+              "estimated_tests": 15,
+              "estimated_hours": 6
+            },
+            {
+              "task": "Write navigation tests",
+              "estimated_tests": 7,
+              "estimated_hours": 4
+            }
+          ],
+          "deliverable": "Mobile at 70%+ coverage"
+        }
+      ],
+
+      "validation": {
+        "frontend": "npm run test:coverage (>=70%)",
+        "mobile": "npm run test:coverage (>=70%)",
+        "overall": "Combined coverage >=75%"
+      },
+
+      "success_metrics": {
+        "frontend_tests": ">=96",
+        "mobile_tests": ">=70",
+        "frontend_coverage": ">=70%",
+        "mobile_coverage": ">=70%",
+        "overall_coverage": ">=75%"
+      }
+    },
+
+    {
+      "sprint_number": 4,
+      "name": "CI/CD, E2E Tests & Infrastructure",
+      "duration": "1 week",
+      "start_date": "2025-11-25",
+      "end_date": "2025-12-01",
+      "priority": "HIGH",
+      "focus": "Setup production infrastructure and automation",
+
+      "goals": [
+        "Setup GitHub Actions CI/CD pipeline",
+        "Write critical E2E tests (Playwright)",
+        "Setup error monitoring (Sentry)",
+        "Setup API documentation (Swagger)",
+        "Configure automated deployments"
+      ],
+
+      "tasks": [
+        {
+          "day": "Monday (11/25)",
+          "agent": "ci-cd-agent",
+          "tasks": [
+            {
+              "task": "Create GitHub Actions workflow file",
+              "estimated_hours": 2,
+              "file": ".github/workflows/ci.yml"
+            },
+            {
+              "task": "Configure backend tests job",
+              "estimated_hours": 1,
+              "steps": ["Checkout", "Setup Node", "Install deps", "Run tests", "Upload coverage"]
+            },
+            {
+              "task": "Configure frontend tests job",
+              "estimated_hours": 1,
+              "steps": ["Checkout", "Setup Node", "Install deps", "Run tests", "Upload coverage"]
+            },
+            {
+              "task": "Configure mobile tests job",
+              "estimated_hours": 1,
+              "steps": ["Checkout", "Setup Node", "Install deps", "Run tests", "Upload coverage"]
+            },
+            {
+              "task": "Configure build verification jobs",
+              "estimated_hours": 2,
+              "jobs": ["Build backend", "Build frontend", "Build mobile (EAS)"]
+            }
+          ],
+          "deliverable": "CI pipeline running on PRs"
+        },
+        {
+          "day": "Tuesday (11/26)",
+          "agent": "e2e-testing-agent",
+          "tasks": [
+            {
+              "task": "Install Playwright",
+              "estimated_hours": 1,
+              "command": "npm install -D @playwright/test && npx playwright install"
+            },
+            {
+              "task": "Create Playwright config",
+              "estimated_hours": 1,
+              "file": "apps/admin/playwright.config.ts"
+            },
+            {
+              "task": "Write E2E test: Admin login → Create user → Logout",
+              "estimated_hours": 2,
+              "priority": "P0"
+            },
+            {
+              "task": "Write E2E test: Admin login → Create reward → Logout",
+              "estimated_hours": 2,
+              "priority": "P0"
+            },
+            {
+              "task": "Write E2E test: Member login → Redeem reward → Logout",
+              "estimated_hours": 2,
+              "priority": "P0"
+            }
+          ],
+          "deliverable": "3 critical E2E tests passing"
+        },
+        {
+          "day": "Wednesday (11/27)",
+          "agent": "infrastructure-agent",
+          "tasks": [
+            {
+              "task": "Setup Sentry for error tracking",
+              "estimated_hours": 2,
+              "apps": ["backend", "frontend", "mobile"]
+            },
+            {
+              "task": "Configure Sentry environments",
+              "estimated_hours": 1,
+              "environments": ["development", "staging", "production"]
+            },
+            {
+              "task": "Test error reporting",
+              "estimated_hours": 1,
+              "validation": "Errors appear in Sentry dashboard"
+            },
+            {
+              "task": "Setup logging (Winston for backend)",
+              "estimated_hours": 2,
+              "file": "apps/api/src/utils/logger.ts"
+            }
+          ],
+          "deliverable": "Monitoring infrastructure live"
+        },
+        {
+          "day": "Thursday (11/28)",
+          "agent": "documentation-agent",
+          "tasks": [
+            {
+              "task": "Install Swagger dependencies",
+              "estimated_hours": 1,
+              "command": "npm install @fastify/swagger @fastify/swagger-ui"
+            },
+            {
+              "task": "Configure Swagger in Fastify",
+              "estimated_hours": 2,
+              "file": "apps/api/src/server.ts"
+            },
+            {
+              "task": "Add OpenAPI annotations to routes",
+              "estimated_hours": 4,
+              "routes": "All 40+ API endpoints"
+            }
+          ],
+          "deliverable": "Swagger UI at /api/docs"
+        },
+        {
+          "day": "Friday (11/29)",
+          "agent": "deployment-agent",
+          "tasks": [
+            {
+              "task": "Create deployment workflow",
+              "estimated_hours": 2,
+              "file": ".github/workflows/deploy.yml"
+            },
+            {
+              "task": "Configure staging deployment",
+              "estimated_hours": 2,
+              "platform": "Railway or Fly.io"
+            },
+            {
+              "task": "Test staging deployment",
+              "estimated_hours": 2,
+              "validation": "All apps running on staging"
+            }
+          ],
+          "deliverable": "Automated staging deployment"
+        }
+      ],
+
+      "validation": {
+        "ci_cd": "All checks passing on PRs",
+        "e2e_tests": "3+ critical flows covered",
+        "monitoring": "Sentry receiving events",
+        "docs": "Swagger UI accessible",
+        "deployment": "Staging environment live"
+      },
+
+      "success_metrics": {
+        "ci_jobs_passing": "100%",
+        "e2e_tests_written": ">=3",
+        "swagger_coverage": "100% of endpoints",
+        "staging_uptime": ">=99%"
+      }
+    },
+
+    {
+      "sprint_number": 5,
+      "name": "QA, Performance & Security",
+      "duration": "1 week",
+      "start_date": "2025-12-02",
+      "end_date": "2025-12-08",
+      "priority": "MEDIUM",
+      "focus": "Quality assurance and performance optimization",
+
+      "goals": [
+        "Full system QA testing",
+        "Performance testing and optimization",
+        "Security audit",
+        "Fix discovered bugs",
+        "Complete documentation"
+      ],
+
+      "tasks": [
+        {
+          "day": "Monday-Tuesday (12/02-12/03)",
+          "agent": "qa-agent",
+          "tasks": [
+            {
+              "task": "Manual QA of admin interface",
+              "estimated_hours": 8,
+              "scenarios": [
+                "User CRUD operations",
+                "Partner CRUD operations",
+                "Reward CRUD operations",
+                "Points adjustment",
+                "Redemption workflow",
+                "Import/Export features",
+                "Reports generation"
+              ]
+            },
+            {
+              "task": "Manual QA of mobile app",
+              "estimated_hours": 8,
+              "scenarios": [
+                "Registration and login",
+                "Dashboard navigation",
+                "Catalog browsing",
+                "Reward redemption",
+                "Transaction history",
+                "Profile management"
+              ]
+            }
+          ],
+          "deliverable": "QA report with bugs logged"
+        },
+        {
+          "day": "Wednesday (12/04)",
+          "agent": "performance-agent",
+          "tasks": [
+            {
+              "task": "Backend API load testing",
+              "estimated_hours": 3,
+              "tool": "k6 or Artillery",
+              "metrics": ["Response time", "Throughput", "Error rate"]
+            },
+            {
+              "task": "Frontend performance testing",
+              "estimated_hours": 2,
+              "tool": "Lighthouse",
+              "metrics": ["LCP", "FID", "CLS", "Bundle size"]
+            },
+            {
+              "task": "Mobile performance testing",
+              "estimated_hours": 2,
+              "metrics": ["App size", "Launch time", "Memory usage"]
+            }
+          ],
+          "deliverable": "Performance report"
+        },
+        {
+          "day": "Thursday (12/05)",
+          "agent": "security-agent",
+          "tasks": [
+            {
+              "task": "Run OWASP dependency check",
+              "estimated_hours": 2,
+              "command": "npm audit"
+            },
+            {
+              "task": "SQL injection testing",
+              "estimated_hours": 2,
+              "scope": "All user inputs"
+            },
+            {
+              "task": "XSS vulnerability testing",
+              "estimated_hours": 2,
+              "scope": "Frontend forms"
+            },
+            {
+              "task": "Authentication/authorization audit",
+              "estimated_hours": 2,
+              "scope": "JWT implementation, role checks"
+            }
+          ],
+          "deliverable": "Security audit report"
+        },
+        {
+          "day": "Friday (12/06)",
+          "agent": "bug-fix-agent",
+          "tasks": [
+            {
+              "task": "Fix high-priority bugs from QA",
+              "estimated_hours": 8,
+              "priority": "Critical and high severity bugs only"
+            }
+          ],
+          "deliverable": "Critical bugs resolved"
+        },
+        {
+          "day": "Weekend (12/07-12/08)",
+          "agent": "documentation-agent",
+          "tasks": [
+            {
+              "task": "Write deployment guide",
+              "estimated_hours": 4,
+              "file": "docs/DEPLOYMENT.md"
+            },
+            {
+              "task": "Write user manual",
+              "estimated_hours": 4,
+              "file": "docs/USER_MANUAL.md"
+            },
+            {
+              "task": "Write contributing guide",
+              "estimated_hours": 2,
+              "file": "CONTRIBUTING.md"
+            },
+            {
+              "task": "Create architecture diagram",
+              "estimated_hours": 2,
+              "file": "docs/architecture.png"
+            }
+          ],
+          "deliverable": "Complete documentation"
+        }
+      ],
+
+      "validation": {
+        "qa": "All critical bugs fixed",
+        "performance": "Meets performance targets (API <200ms, frontend LCP <2s)",
+        "security": "No high/critical vulnerabilities",
+        "docs": "All documentation complete"
+      },
+
+      "success_metrics": {
+        "critical_bugs": 0,
+        "high_bugs": 0,
+        "api_p95_latency": "<200ms",
+        "frontend_lighthouse_score": ">=90",
+        "security_vulnerabilities": 0
+      }
+    },
+
+    {
+      "sprint_number": 6,
+      "name": "Production Deployment",
+      "duration": "1 week",
+      "start_date": "2025-12-09",
+      "end_date": "2025-12-15",
+      "priority": "CRITICAL",
+      "focus": "Deploy to production and monitor",
+
+      "goals": [
+        "Setup production infrastructure",
+        "Deploy all applications to production",
+        "Publish mobile apps to app stores",
+        "Configure production monitoring",
+        "Post-deployment validation"
+      ],
+
+      "tasks": [
+        {
+          "day": "Monday (12/09)",
+          "agent": "infrastructure-agent",
+          "tasks": [
+            {
+              "task": "Setup production database (PostgreSQL)",
+              "estimated_hours": 2,
+              "platform": "RDS, Railway, or Supabase"
+            },
+            {
+              "task": "Configure production environment variables",
+              "estimated_hours": 2,
+              "apps": ["API", "Admin", "Mobile"]
+            },
+            {
+              "task": "Setup production domains and SSL",
+              "estimated_hours": 2,
+              "domains": ["api.example.com", "admin.example.com"]
+            }
+          ],
+          "deliverable": "Production infrastructure ready"
+        },
+        {
+          "day": "Tuesday (12/10)",
+          "agent": "deployment-agent",
+          "tasks": [
+            {
+              "task": "Deploy backend API to production",
+              "estimated_hours": 2,
+              "platform": "Railway, Fly.io, or AWS"
+            },
+            {
+              "task": "Run production database migrations",
+              "estimated_hours": 1,
+              "command": "npx prisma migrate deploy"
+            },
+            {
+              "task": "Smoke test production API",
+              "estimated_hours": 1,
+              "validation": "All endpoints responding"
+            },
+            {
+              "task": "Deploy admin frontend to production",
+              "estimated_hours": 2,
+              "platform": "Vercel, Netlify, or Cloudflare Pages"
+            },
+            {
+              "task": "Smoke test admin frontend",
+              "estimated_hours": 1,
+              "validation": "Can login and perform basic operations"
+            }
+          ],
+          "deliverable": "Backend and frontend live in production"
+        },
+        {
+          "day": "Wednesday (12/11)",
+          "agent": "mobile-deployment-agent",
+          "tasks": [
+            {
+              "task": "Build iOS production app with EAS",
+              "estimated_hours": 2,
+              "command": "eas build --platform ios --profile production"
+            },
+            {
+              "task": "Build Android production app with EAS",
+              "estimated_hours": 2,
+              "command": "eas build --platform android --profile production"
+            },
+            {
+              "task": "Submit iOS app to App Store",
+              "estimated_hours": 2,
+              "command": "eas submit --platform ios"
+            },
+            {
+              "task": "Submit Android app to Play Store",
+              "estimated_hours": 2,
+              "command": "eas submit --platform android"
+            }
+          ],
+          "deliverable": "Mobile apps submitted to stores",
+          "note": "Store review can take 1-7 days"
+        },
+        {
+          "day": "Thursday (12/12)",
+          "agent": "monitoring-agent",
+          "tasks": [
+            {
+              "task": "Configure production Sentry",
+              "estimated_hours": 1,
+              "validation": "Errors being tracked"
+            },
+            {
+              "task": "Setup uptime monitoring",
+              "estimated_hours": 1,
+              "tool": "Pingdom or UptimeRobot"
+            },
+            {
+              "task": "Configure alerts",
+              "estimated_hours": 2,
+              "alerts": ["API down", "High error rate", "Slow response time"]
+            },
+            {
+              "task": "Create monitoring dashboard",
+              "estimated_hours": 2,
+              "metrics": ["Requests/min", "Error rate", "P95 latency", "Active users"]
+            }
+          ],
+          "deliverable": "Production monitoring active"
+        },
+        {
+          "day": "Friday (12/13)",
+          "agent": "validation-agent",
+          "tasks": [
+            {
+              "task": "End-to-end production validation",
+              "estimated_hours": 4,
+              "scenarios": [
+                "Admin creates user",
+                "User registers via mobile",
+                "User redeems reward",
+                "Admin approves redemption",
+                "Admin dispatches reward",
+                "User receives notification"
+              ]
+            },
+            {
+              "task": "Performance validation",
+              "estimated_hours": 2,
+              "validation": "All metrics within targets"
+            },
+            {
+              "task": "Security validation",
+              "estimated_hours": 2,
+              "validation": "SSL working, no exposed secrets"
+            }
+          ],
+          "deliverable": "Production validation report"
+        },
+        {
+          "day": "Weekend (12/14-12/15)",
+          "agent": "support-agent",
+          "tasks": [
+            {
+              "task": "Monitor production for issues",
+              "estimated_hours": 8,
+              "scope": "Watch logs, metrics, user reports"
+            },
+            {
+              "task": "Create runbook for common issues",
+              "estimated_hours": 4,
+              "file": "docs/RUNBOOK.md"
+            }
+          ],
+          "deliverable": "Stable production deployment"
+        }
+      ],
+
+      "validation": {
+        "backend": "API responding, all endpoints working",
+        "frontend": "Admin accessible, all features working",
+        "mobile": "Apps submitted (pending store approval)",
+        "monitoring": "All alerts configured, dashboards live",
+        "validation": "Critical flows tested end-to-end"
+      },
+
+      "success_metrics": {
+        "uptime": ">=99.9%",
+        "api_availability": "100%",
+        "frontend_availability": "100%",
+        "error_rate": "<0.1%",
+        "user_satisfaction": "No critical issues reported"
+      },
+
+      "rollback_plan": {
+        "triggers": [
+          "Critical bug discovered",
+          "High error rate (>5%)",
+          "API unavailable for >5 minutes"
+        ],
+        "steps": [
+          "1. Revert to previous deployment",
+          "2. Verify rollback successful",
+          "3. Investigate root cause",
+          "4. Fix issue",
+          "5. Re-deploy with fix"
+        ]
+      }
+    }
+  ],
+
+  "overall_metrics": {
+    "total_tasks": 150,
+    "total_estimated_hours": 480,
+    "total_estimated_tests": 320,
+    "target_coverage": "85%",
+    "target_score": "95/100",
+    "production_ready_date": "2025-12-15"
+  },
+
+  "dependencies": [
+    {
+      "sprint": 1,
+      "blocks": [2, 3, 4, 5, 6],
+      "reason": "Must fix TypeScript errors before writing tests or deploying"
+    },
+    {
+      "sprint": 2,
+      "blocks": [3],
+      "reason": "Testing infrastructure needed before expanding coverage"
+    },
+    {
+      "sprint": 4,
+      "blocks": [6],
+      "reason": "CI/CD and infrastructure needed before production deployment"
+    },
+    {
+      "sprint": 5,
+      "blocks": [6],
+      "reason": "QA and security audit required before production"
+    }
+  ],
+
+  "resource_requirements": {
+    "developers": 2,
+    "qa_engineers": 1,
+    "devops_engineers": 1,
+    "design_review": "Optional",
+    "total_team_size": "2-4 people"
+  },
+
+  "budget_estimate": {
+    "development": "480 hours × $50-150/hr = $24,000-$72,000",
+    "infrastructure": "$200-500/month (staging + production)",
+    "monitoring": "$50-200/month (Sentry, uptime monitoring)",
+    "app_stores": "$99/year (Apple) + $25 one-time (Google)",
+    "total_estimate": "$25,000-$75,000 for 6 weeks"
+  }
+}

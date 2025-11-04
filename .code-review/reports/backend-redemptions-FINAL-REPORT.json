@@ -1,0 +1,256 @@
+{
+  "subagent": "backend-redemptions-dispatch",
+  "timestamp": "2025-11-01T23:05:00Z",
+  "total_files_analyzed": 8,
+  "total_findings": 17,
+  "summary": {
+    "critical": 3,
+    "high": 5,
+    "medium": 6,
+    "low": 3
+  },
+  "layer_1_static_analysis": {
+    "findings": [
+      {
+        "type": "type_error",
+        "severity": "medium",
+        "file": "/home/obushido/prd-do-matheus/apps/api/src/services/redemptions/redemptions.service.ts:380",
+        "description": "Status 'CANCELLED' sendo castado como 'any' ao invés de usar o enum RedemptionStatus",
+        "suggestion": "Adicionar RedemptionStatus.CANCELLED ao enum ou usar o valor correto do enum"
+      },
+      {
+        "type": "type_error",
+        "severity": "medium",
+        "file": "/home/obushido/prd-do-matheus/apps/api/src/services/redemptions/redemptions.service.ts:349",
+        "description": "Status 'COMPLETED' sendo castado como 'any' ao invés de usar o enum",
+        "suggestion": "Verificar se COMPLETED existe no enum RedemptionStatus e usar o valor correto"
+      },
+      {
+        "type": "type_error",
+        "severity": "low",
+        "file": "/home/obushido/prd-do-matheus/apps/api/src/services/dispatch/types.ts:5",
+        "description": "DispatchChannel type definido localmente mas também existe no Prisma schema",
+        "suggestion": "Usar o tipo importado do Prisma ao invés de redefinir localmente para evitar inconsistências"
+      }
+    ],
+    "status": "completed"
+  },
+  "layer_2_business_logic": {
+    "findings": [
+      {
+        "type": "race_condition",
+        "severity": "critical",
+        "file": "/home/obushido/prd-do-matheus/apps/api/src/services/redemptions/redemptions.service.ts:69-70",
+        "cwe_id": "CWE-362",
+        "description": "RACE CONDITION CRÍTICA: Stock check é feito FORA da transaction. Dois usuários podem validar estoque ao mesmo tempo (ex: stock=1) e ambos passarem na validação, depois ambos executarem o decrement dentro da transaction, resultando em stock negativo.",
+        "impact": "Estoque pode ficar negativo. Sistema pode aceitar mais resgates do que items disponíveis, causando problemas de fulfillment e experiência ruim para usuários.",
+        "exploit_scenario": "1. Reward tem stock=1\n2. User A chama createRedemption, passa na validação (linha 69-71)\n3. User B chama createRedemption simultaneamente, passa na validação\n4. User A executa transaction e decrementa stock para 0\n5. User B executa transaction e decrementa stock para -1\n6. Ambos redemptions são criados com sucesso, mas só há 1 item em estoque",
+        "fix": "Mover a validação de estoque DENTRO da transaction e usar SELECT FOR UPDATE para lock pessimista, ou usar check constraint no banco de dados (stock >= 0)",
+        "code_snippet": "// VULNERÁVEL:\nif (reward.stock !== null && reward.stock < quantity) {\n  throw new BadRequestError('Insufficient stock available');\n}\n// ... depois transaction\n\n// CORRETO:\nconst result = await this.prisma.$transaction(async (tx) => {\n  const reward = await tx.reward.findUnique({\n    where: { id: rewardId },\n    // ADICIONAR: SELECT FOR UPDATE\n  });\n  if (reward.stock !== null && reward.stock < quantity) {\n    throw new BadRequestError('Insufficient stock');\n  }\n  // ... rest of transaction\n});"
+      },
+      {
+        "type": "race_condition",
+        "severity": "critical",
+        "file": "/home/obushido/prd-do-matheus/apps/api/src/services/redemptions/redemptions.service.ts:519-521",
+        "cwe_id": "CWE-362",
+        "description": "MESMA RACE CONDITION na função createRedemption (legacy functional export). Stock check fora da transaction.",
+        "impact": "Idêntico ao issue anterior - estoque negativo possível",
+        "exploit_scenario": "Idêntico ao issue anterior",
+        "fix": "Mesma solução - mover validação para dentro da transaction com lock"
+      },
+      {
+        "type": "logic_bug",
+        "severity": "critical",
+        "file": "/home/obushido/prd-do-matheus/apps/api/src/services/redemptions/redemptions.service.ts:1110-1119",
+        "description": "Dispatch failure NÃO reverte a redemption. Se dispatchRedemptionById() falha (linha 1114), um BadRequestError é lançado MAS a redemption já foi marcada como APPROVED e os pontos já foram debitados. Não há rollback.",
+        "impact": "Usuário perde pontos e redemption fica em estado inconsistente (APPROVED mas dispatch falhou). Partner não recebe notificação mas sistema acha que está tudo OK.",
+        "fix": "Envolver a chamada de dispatch em uma transaction maior, ou implementar compensating transaction para reverter status se dispatch falhar",
+        "code_snippet": "// PROBLEMA:\ntry {\n  dispatchResult = await dispatchRedemptionById(redemptionId);\n} catch (error: any) {\n  throw new BadRequestError(`Failed to dispatch: ${error.message}`);\n  // BUG: Redemption já está APPROVED, não há rollback!\n}"
+      },
+      {
+        "type": "logic_bug",
+        "severity": "high",
+        "file": "/home/obushido/prd-do-matheus/apps/api/src/services/redemptions/redemptions.service.ts:856-860",
+        "description": "Status transition validation muito restritiva. Só permite approve de REQUESTED, mas e se um admin quiser re-aprovar uma REJECTED? Não há flexibilidade.",
+        "impact": "Workflow inflexível. Se um redemption for rejeitado por engano, não pode ser aprovado novamente sem manipulação manual do banco.",
+        "fix": "Considerar permitir transitions de REJECTED -> APPROVED com auditoria adequada"
+      },
+      {
+        "type": "logic_bug",
+        "severity": "high",
+        "file": "/home/obushido/prd-do-matheus/apps/api/src/services/redemptions/redemptions.service.ts:1104-1108",
+        "description": "Dispatch só pode ser chamado em status APPROVED, mas não valida se já foi dispatched. Pode resultar em duplicate dispatch notifications.",
+        "impact": "Partner pode receber múltiplas notificações do mesmo resgate se endpoint for chamado múltiplas vezes.",
+        "fix": "Adicionar validação: if (redemption.dispatchedAt) throw new BadRequestError('Already dispatched')"
+      },
+      {
+        "type": "security_vuln",
+        "severity": "high",
+        "file": "/home/obushido/prd-do-matheus/apps/api/src/services/dispatch/templates.ts:11-26",
+        "description": "Template injection vulnerability em WhatsApp message. Dados do usuário (recipientName, instructions) são inseridos diretamente no template Handlebars sem sanitização. Se um usuário malicioso inserir código Handlebars em notes, pode executar lógica não intencional.",
+        "impact": "Possível Handlebars injection. Usuário pode manipular mensagens enviadas ou expor dados sensíveis do contexto.",
+        "exploit_scenario": "User cria redemption com notes: '{{metadata.partnerId}}' - isso pode expor dados que não deveriam ser visíveis",
+        "fix": "Usar {{{ }}} (triple braces) para raw output, ou sanitizar inputs antes de passar para template. Ou usar template literals normais ao invés de Handlebars."
+      },
+      {
+        "type": "security_vuln",
+        "severity": "medium",
+        "file": "/home/obushido/prd-do-matheus/apps/api/src/services/dispatch/providers/smtp.ts:82-88",
+        "description": "Email injection vulnerability. recipientEmail não é validado antes de ser passado para nodemailer. Usuário malicioso pode tentar injetar headers SMTP.",
+        "impact": "Possível SMTP header injection se recipientEmail contiver \\r\\n ou outros caracteres especiais",
+        "fix": "Validar email com regex rigoroso antes de usar. Nodemailer tem algumas proteções, mas melhor ser explícito: if (!/^[^\\r\\n]+$/.test(recipientEmail)) throw error"
+      },
+      {
+        "type": "data_issue",
+        "severity": "medium",
+        "file": "/home/obushido/prd-do-matheus/apps/api/src/services/redemptions/redemptions.service.ts:493-494",
+        "description": "Balance check usa getBalance() que calcula soma de todos ledger entries em tempo real. Para usuários com muitas entries, isso pode ser lento (N+1 problem potencial).",
+        "impact": "Performance degradation para heavy users. Redemption creation pode ficar lento.",
+        "fix": "Considerar adicionar campo denormalizado 'currentBalance' na tabela User, atualizado via trigger ou application logic"
+      },
+      {
+        "type": "logic_bug",
+        "severity": "medium",
+        "file": "/home/obushido/prd-do-matheus/apps/api/src/services/redemptions/redemptions.service.ts:114-142",
+        "description": "Debit points usa ledgerService OU direct ledger entry. Há dois code paths diferentes. Se ledgerService existir, ele é usado, senão fallback. Isso pode causar inconsistências se ledgerService tiver lógica extra que o fallback não tem.",
+        "impact": "Comportamento inconsistente dependendo de como o service foi inicializado. Difícil de debugar.",
+        "fix": "Escolher uma abordagem única. Ou sempre usar ledgerService (tornando-o required), ou sempre usar direct access. Dois code paths = fonte de bugs."
+      },
+      {
+        "type": "data_issue",
+        "severity": "low",
+        "file": "/home/obushido/prd-do-matheus/apps/api/src/services/dispatch/dispatch.service.ts:263-265",
+        "description": "Dispatch só pode ser chamado para redemptions com status APPROVED, mas redemption pode ter sido criada com dispatchChannel/dispatchPayload já definidos. Isso pode causar confusão sobre quando o dispatch realmente acontece.",
+        "impact": "Confusão sobre estado do dispatch. dispatchPayload pode estar presente mas dispatchedAt null.",
+        "fix": "Clarificar semântica: dispatchPayload deveria ser null até dispatch realmente acontecer, ou renomear para 'plannedDispatchPayload'"
+      }
+    ],
+    "gemini_workers_spawned": 1,
+    "status": "completed"
+  },
+  "layer_3_integration": {
+    "findings": [
+      {
+        "type": "integration_break",
+        "severity": "high",
+        "file": "/home/obushido/prd-do-matheus/apps/api/src/routes/redemptions/index.ts:35-49",
+        "description": "Route POST /api/redemptions chama createRedemption() mas não valida se reward está ACTIVE antes. Service faz essa validação, mas seria melhor fazer no controller também para fail fast.",
+        "impact": "Extra database queries desnecessárias se reward estiver INACTIVE",
+        "fix": "Adicionar validação de reward status no route handler antes de chamar service"
+      },
+      {
+        "type": "contract_mismatch",
+        "severity": "medium",
+        "file": "/home/obushido/prd-do-matheus/apps/api/src/services/dispatch/dispatch.service.ts:21",
+        "description": "PrismaClient é instanciado localmente no dispatch service (linha 21) ao invés de usar singleton compartilhado. Isso pode causar problemas com connection pooling.",
+        "impact": "Múltiplas instâncias do PrismaClient = múltiplos connection pools = resource exhaustion em produção",
+        "fix": "Importar prisma singleton de '../../lib/prisma.js' ao invés de criar nova instância"
+      },
+      {
+        "type": "performance_issue",
+        "severity": "medium",
+        "file": "/home/obushido/prd-do-matheus/apps/api/src/services/dispatch/dispatch.service.ts:289-312",
+        "description": "batchDispatchRedemptions processa redemptions sequencialmente (for loop). Para 100 redemptions, isso pode ser muito lento.",
+        "impact": "Batch operations são lentas. Se cada dispatch leva 2s, 100 redemptions levam 200s.",
+        "fix": "Usar Promise.all() ou Promise.allSettled() para processar em paralelo: const results = await Promise.allSettled(redemptionIds.map(id => dispatchRedemptionById(id)))"
+      },
+      {
+        "type": "integration_break",
+        "severity": "medium",
+        "file": "/home/obushido/prd-do-matheus/apps/api/src/services/dispatch/dispatch.service.ts:218-242",
+        "description": "updateRedemptionDispatch atualiza redemption com dispatch info, mas não atualiza o status para DISPATCHED. Isso é feito em outro lugar? Pode causar inconsistência.",
+        "impact": "Redemption pode ter dispatchedAt preenchido mas status ainda APPROVED",
+        "expected": "updateRedemptionDispatch deveria também atualizar status para DISPATCHED",
+        "actual": "Status não é atualizado nessa função",
+        "fix": "Adicionar status: RedemptionStatus.DISPATCHED no update (linha 227)"
+      },
+      {
+        "type": "test_failure",
+        "severity": "low",
+        "file": "/home/obushido/prd-do-matheus/apps/api/tests/services/redemptions.test.ts",
+        "description": "Arquivo de teste existe mas não foi analisado em detalhe. Verificar se testes cobrem race conditions de estoque.",
+        "expected": "Testes devem incluir cenários de concorrência para stock management",
+        "actual": "Não verificado",
+        "fix": "Adicionar testes de integração que simulam requests concorrentes para mesmo reward com stock limitado"
+      }
+    ],
+    "status": "completed"
+  },
+  "top_priorities": [
+    {
+      "rank": 1,
+      "severity": "critical",
+      "description": "RACE CONDITION em stock check - pode resultar em estoque negativo",
+      "file": "/home/obushido/prd-do-matheus/apps/api/src/services/redemptions/redemptions.service.ts:69-70",
+      "fix": "Mover stock validation DENTRO da transaction e usar SELECT FOR UPDATE para lock pessimista no reward. Alternativa: adicionar CHECK constraint no banco (stock >= 0).",
+      "code_example": "await this.prisma.$transaction(async (tx) => {\n  const reward = await tx.$queryRaw`SELECT * FROM Reward WHERE id = ${rewardId} FOR UPDATE`;\n  if (reward.stock < quantity) throw new Error('Insufficient stock');\n  // ... rest of logic\n});"
+    },
+    {
+      "rank": 2,
+      "severity": "critical",
+      "description": "RACE CONDITION duplicada na função legacy createRedemption",
+      "file": "/home/obushido/prd-do-matheus/apps/api/src/services/redemptions/redemptions.service.ts:519-521",
+      "fix": "Mesma solução que #1 - consolidar para usar apenas uma implementação"
+    },
+    {
+      "rank": 3,
+      "severity": "critical",
+      "description": "Dispatch failure NÃO reverte redemption - usuário perde pontos se dispatch falhar",
+      "file": "/home/obushido/prd-do-matheus/apps/api/src/services/redemptions/redemptions.service.ts:1110-1119",
+      "fix": "Implementar compensating transaction: se dispatch falhar, reverter redemption para REQUESTED ou criar novo status DISPATCH_FAILED e permitir retry"
+    },
+    {
+      "rank": 4,
+      "severity": "high",
+      "description": "Template injection em WhatsApp messages - dados não sanitizados em Handlebars template",
+      "file": "/home/obushido/prd-do-matheus/apps/api/src/services/dispatch/templates.ts:11-26",
+      "fix": "Substituir Handlebars por template literals normais, ou sanitizar todos inputs antes de passar para template"
+    },
+    {
+      "rank": 5,
+      "severity": "high",
+      "description": "Duplicate dispatch possível - não valida se redemption já foi dispatched",
+      "file": "/home/obushido/prd-do-matheus/apps/api/src/services/redemptions/redemptions.service.ts:1104-1108",
+      "fix": "Adicionar validação: if (redemption.dispatchedAt) throw new BadRequestError('Already dispatched')"
+    }
+  ],
+  "recommendations": [
+    "Adicionar CHECK constraint no banco de dados: ALTER TABLE Reward ADD CONSTRAINT stock_non_negative CHECK (stock IS NULL OR stock >= 0)",
+    "Implementar SELECT FOR UPDATE em todas as operações que modificam stock para prevenir race conditions",
+    "Consolidar lógica de createRedemption - remover duplicação entre class method e functional export",
+    "Adicionar validation layer separada para sanitizar inputs antes de passar para templates de dispatch",
+    "Criar estado DISPATCH_FAILED e implementar retry mechanism para dispatch failures",
+    "Adicionar unique constraint composto em DispatchLog (redemptionId, attemptNumber) para rastrear tentativas",
+    "Implementar idempotency tokens para operações críticas como createRedemption",
+    "Adicionar índice composto em Redemption (status, dispatchedAt) para queries de dispatch pendente",
+    "Mover validação de authorization para middleware centralizado ao invés de dentro de cada service method",
+    "Adicionar observability: logs estruturados, metrics (stock operations, dispatch success rate), tracing distribuído"
+  ],
+  "database_constraints_missing": [
+    {
+      "table": "Reward",
+      "constraint": "CHECK (stock IS NULL OR stock >= 0)",
+      "reason": "Prevenir estoque negativo mesmo em caso de bugs na aplicação"
+    },
+    {
+      "table": "Redemption",
+      "constraint": "CHECK (quantity > 0)",
+      "reason": "Garantir que quantity é sempre positiva"
+    },
+    {
+      "table": "DispatchLog",
+      "constraint": "UNIQUE (redemptionId, attemptNumber)",
+      "reason": "Prevenir duplicate log entries para mesma tentativa"
+    }
+  ],
+  "security_summary": {
+    "critical_vulns": 0,
+    "high_vulns": 2,
+    "medium_vulns": 1,
+    "issues": [
+      "Handlebars template injection em dispatch messages",
+      "Possível SMTP header injection se email não for validado",
+      "Email/WhatsApp content não é escaped - XSS possível se renderizado em frontend"
+    ]
+  }
+}

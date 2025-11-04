@@ -1,0 +1,110 @@
+{
+  "version": "1.0",
+  "last_updated": "2025-11-01T10:58:06-03:00",
+  "updated_by": "subagent-qa-docs",
+  "overview": {
+    "objective": "Garantir cobertura de testes automatizados alinhada ao PRD para backend Fastify/Prisma, frontend Next.js Admin, mobile Expo e fluxos E2E.",
+    "gatekeeper": "subagent-qa-docs",
+    "quality_targets": {
+      "coverage_line": 0.8,
+      "coverage_branch": 0.75,
+      "ci_status_required": true
+    }
+  },
+  "backend": {
+    "framework": "jest",
+    "runner": "ts-jest",
+    "structure": {
+      "unit": [
+        "Services de domínio (ledger, rewards, partners, users)",
+        "Validadores e schemas (Zod/Yup)",
+        "Utils de autenticação (hash, tokens)",
+        "Repositorios Prisma (mocks via prisma-client-mock)"
+      ],
+      "integration": [
+        "Rotas REST principais: /api/auth/*, /api/users, /api/partners, /api/rewards",
+        "Fluxos de ledger e resgate com transações e locks",
+        "Importação via upload (CSV/XLSX) simulando storage temporário",
+        "Envio de pedidos (WhatsApp/e-mail) com mocks de providers"
+      ]
+    },
+    "tooling": {
+      "db": "prisma test db com sqlite ou docker Postgres",
+      "mocking": ["@prisma/client-mock", "nock para integrações externas"],
+      "coverage_threshold": {
+        "lines": 0.82,
+        "branches": 0.75,
+        "functions": 0.8
+      }
+    },
+    "pipelines": {
+      "scripts": ["npm run test:api", "npm run test:api -- --watch --passWithNoTests"],
+      "ci_jobs": ["lint", "unit", "integration"]
+    }
+  },
+  "frontend": {
+    "framework": "vitest",
+    "environment": {
+      "component_tests": "@testing-library/react",
+      "hooks": "msw para mocking de fetch",
+      "store_state": "zustand ou redux store mocks"
+    },
+    "coverage": {
+      "lines": 0.8,
+      "branches": 0.7
+    },
+    "scope": [
+      "Componentes shadcn/ui customizados (tables, dialogs, forms)",
+      "Páginas do dashboard, catálogo e gestão de parceiros",
+      "Hooks de dados (useUsers, useRewards, useLedger)",
+      "Fluxos críticos: login admin, importação planilha, criação de resgate"
+    ]
+  },
+  "mobile": {
+    "framework": "vitest + expo-testing-library",
+    "scope": [
+      "Screens principais: Login, Dashboard, Catalogo, Resgates",
+      "Hooks de sessão (useAuth) e sincronização offline",
+      "Integração com notificações (quando implementado)"
+    ],
+    "note": "Cobertura mobile será complementar; foco principal em smoke tests até features completas."
+  },
+  "e2e": {
+    "framework": "playwright",
+    "targets": [
+      "Fluxo de login admin → dashboard",
+      "Cadastro de parceiro e recompensa",
+      "Importação de usuários via CSV",
+      "Resgate completo do ponto de vista do usuário final",
+      "Verificação de logs/auditoria na UI"
+    ],
+    "environments": {
+      "seed_data": "scripts/seeds/test-seed.ts",
+      "artifacts": {
+        "screenshots_on_fail": true,
+        "traces": true
+      }
+    }
+  },
+  "ci_cd": {
+    "platform": "github-actions",
+    "jobs": [
+      "lint",
+      "test-backend-unit",
+      "test-backend-integration",
+      "test-frontend",
+      "test-mobile",
+      "test-e2e",
+      "build-quality-gate"
+    ],
+    "caching": ["npm", "prisma schema", "playwright browsers"],
+    "artifacts": ["coverage lcov", "playwright-report", "junit"]
+  },
+  "documentation": {
+    "deliverables": [
+      "docs/TESTING.md detalhando comandos e escopo",
+      "docs/RUNBOOK.md para incidentes de QA",
+      "docs/DEPLOYMENT.md integrando com gates de teste"
+    ]
+  }
+}

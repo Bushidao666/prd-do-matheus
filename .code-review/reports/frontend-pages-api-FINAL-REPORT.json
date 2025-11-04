@@ -1,0 +1,334 @@
+{
+  "subagent": "frontend-pages-api",
+  "timestamp": "2025-11-01T23:00:00Z",
+  "total_files_analyzed": 28,
+  "total_findings": 23,
+  "summary": {
+    "critical": 5,
+    "high": 8,
+    "medium": 7,
+    "low": 3
+  },
+  "layer_1_static_analysis": {
+    "findings": [
+      {
+        "type": "type_error",
+        "severity": "high",
+        "file": "/home/obushido/prd-do-matheus/apps/admin/lib/api/imports.ts:52-67",
+        "description": "importUsers() retorna response direto do apiClient.post sem validação de schema Zod",
+        "suggestion": "Adicionar validação com Zod schema para ImportUsersResponse, similar aos outros módulos de API"
+      },
+      {
+        "type": "type_error",
+        "severity": "high",
+        "file": "/home/obushido/prd-do-matheus/apps/admin/lib/api/imports.ts:69-87",
+        "description": "importPoints() retorna response direto do apiClient.post sem validação de schema Zod",
+        "suggestion": "Adicionar validação com Zod schema para ImportPointsResponse"
+      },
+      {
+        "type": "config_error",
+        "severity": "medium",
+        "file": "/home/obushido/prd-do-matheus/apps/admin/lib/axios-client.ts:3",
+        "description": "Dois clientes HTTP diferentes: axios-client.ts e api/client.ts. Duplicação e inconsistência",
+        "suggestion": "Consolidar em um único cliente. O client.ts baseado em fetch nativo é mais moderno e não requer biblioteca externa"
+      },
+      {
+        "type": "type_error",
+        "severity": "medium",
+        "file": "/home/obushido/prd-do-matheus/apps/admin/lib/api/partners.ts:16",
+        "description": "logoUrl validado como z.string().url() mas no schema Prisma é String? (pode ser null)",
+        "suggestion": "Mudar para z.string().url().nullable().optional() para consistência com backend"
+      },
+      {
+        "type": "import_error",
+        "severity": "low",
+        "file": "/home/obushido/prd-do-matheus/apps/admin/lib/api/client.ts:192-224",
+        "description": "Função buildPathWithQuery duplicada (já existe serializeQuery no ApiClient)",
+        "suggestion": "Remover função buildPathWithQuery duplicada e usar métodos internos do ApiClient"
+      }
+    ],
+    "status": "completed"
+  },
+  "layer_2_business_logic": {
+    "findings": [
+      {
+        "type": "error_handling",
+        "severity": "critical",
+        "file": "/home/obushido/prd-do-matheus/apps/admin/app/(dashboard)/catalog/page.tsx:78-86",
+        "description": "handleConfirmRedemption não tem try/catch. Se createRedemption falhar, não há tratamento de erro",
+        "impact": "Usuário não recebe feedback de erro ao tentar resgatar. Estado da UI fica inconsistente",
+        "exploit_scenario": "Usuário clica em resgatar, API falha (ex: estoque acabou), mas UI não mostra erro",
+        "fix": "Adicionar try/catch e toast.error para falhas de resgate",
+        "code_snippet": "const handleConfirmRedemption = async (rewardId: string, quantity: number, notes?: string) => {\n  await createRedemption({ rewardId, quantity, notes }); // NO ERROR HANDLING!\n  if (user) {\n    const balanceData = await fetchUserBalance(user.id);\n    setBalance(balanceData.balance);\n  }\n};"
+      },
+      {
+        "type": "race_condition",
+        "severity": "critical",
+        "file": "/home/obushido/prd-do-matheus/apps/admin/app/(admin)/users/page.tsx:73-75",
+        "description": "useEffect com dependências [user, roleFilter, statusFilter, searchTerm, currentPage] pode causar múltiplas chamadas simultâneas",
+        "impact": "Race condition: se usuário mudar filtros rapidamente, múltiplas chamadas fetchUsers podem retornar em ordem diferente",
+        "exploit_scenario": "Usuário digita rápido no search, requests retornam fora de ordem, mostra dados errados",
+        "fix": "Implementar debounce no searchTerm e usar AbortController para cancelar requests anteriores",
+        "code_snippet": "useEffect(() => {\n  loadUsers();\n}, [user, roleFilter, statusFilter, searchTerm, currentPage]); // RACE CONDITION!"
+      },
+      {
+        "type": "error_handling",
+        "severity": "high",
+        "file": "/home/obushido/prd-do-matheus/apps/admin/app/(dashboard)/catalog/page.tsx:40-54",
+        "description": "Promise.all sem tratamento individual de erros. Se uma promise falhar, todas falham",
+        "impact": "Se fetchUserBalance falhar, rewards e partners também não são carregados, mesmo que estejam OK",
+        "fix": "Usar Promise.allSettled ou try/catch individual para cada chamada",
+        "code_snippet": "const [rewardsData, partnersData, balanceData] = await Promise.all([\n  fetchRewards({ status: \"ACTIVE\" }),\n  fetchPartners({ status: \"ACTIVE\" }),\n  fetchUserBalance(user.id) // Se falhar, tudo falha!\n]);"
+      },
+      {
+        "type": "logic_bug",
+        "severity": "high",
+        "file": "/home/obushido/prd-do-matheus/apps/admin/app/(dashboard)/history/page.tsx:58-61",
+        "description": "Paginação feita client-side com slice(). Se entries.length > ITEMS_PER_PAGE, API já limitou, paginação não funciona",
+        "impact": "Usuário vê apenas primeira página de resultados. Botões de paginação não funcionam corretamente",
+        "fix": "Implementar paginação server-side com cursor ou page/pageSize na API",
+        "code_snippet": "const paginatedEntries = filteredEntries.slice(startIndex, endIndex); // CLIENT-SIDE PAGINATION BROKEN"
+      },
+      {
+        "type": "data_issue",
+        "severity": "high",
+        "file": "/home/obushido/prd-do-matheus/apps/admin/components/imports/import-users-dialog.tsx:86-88",
+        "description": "Erro capturado mas estrutura error.response?.data?.message assume Axios. Se usar fetch, não funciona",
+        "impact": "Mensagens de erro do backend não são exibidas corretamente ao usuário",
+        "fix": "Usar ApiError do client.ts que já formata erros corretamente",
+        "code_snippet": "toast.error(error.response?.data?.message || \"Erro ao importar usuários.\"); // ASSUMES AXIOS!"
+      },
+      {
+        "type": "error_handling",
+        "severity": "medium",
+        "file": "/home/obushido/prd-do-matheus/apps/admin/lib/api/ledger.ts:55-61",
+        "description": "fetchLedgerSummary recebe AbortSignal mas não usa. Parâmetro inútil",
+        "impact": "Impossível cancelar requests longos de ledger summary",
+        "fix": "Passar signal para apiRequest ou remover parâmetro",
+        "code_snippet": "export async function fetchLedgerSummary(signal?: AbortSignal): Promise<LedgerSummary> {\n  return apiRequest<LedgerSummary>(\"/api/ledger/summary\", LedgerSummarySchema, {\n    method: \"GET\",\n    headers: { \"Content-Type\": \"application/json\" },\n    cache: \"no-store\"\n    // signal NOT PASSED!\n  });\n}"
+      },
+      {
+        "type": "logic_bug",
+        "severity": "medium",
+        "file": "/home/obushido/prd-do-matheus/apps/admin/app/(admin)/redemptions/page.tsx:86",
+        "description": "totalPages usa meta.pageCount mas pode ser undefined (tipo permite null). Fallback correto mas tipo inconsistente",
+        "impact": "TypeScript não garante segurança de tipo. Em runtime funciona mas em compile time é impreciso",
+        "fix": "Ajustar tipo RedemptionHistoryResponseSchema para garantir pageCount sempre definido ou usar default em Zod",
+        "code_snippet": "setTotalPages(data.meta.pageCount || 1); // pageCount can be nullish!"
+      },
+      {
+        "type": "performance_issue",
+        "severity": "medium",
+        "file": "/home/obushido/prd-do-matheus/apps/admin/app/(dashboard)/catalog/page.tsx:59",
+        "description": "Array.from(new Set(...)) recalculado em todo render. Deveria ser useMemo",
+        "impact": "Performance degradada em listas grandes de rewards. Re-cálculo desnecessário",
+        "fix": "Usar useMemo para categories",
+        "code_snippet": "const categories = Array.from(new Set(rewards.map((r) => r.category).filter(Boolean))) as string[]; // RECALCULATED EVERY RENDER!"
+      }
+    ],
+    "gemini_workers_spawned": 0,
+    "status": "completed"
+  },
+  "layer_3_integration": {
+    "findings": [
+      {
+        "type": "contract_mismatch",
+        "severity": "critical",
+        "file": [
+          "/home/obushido/prd-do-matheus/apps/admin/lib/api/types.ts:223",
+          "/home/obushido/prd-do-matheus/apps/admin/lib/api/redemptions.ts:135"
+        ],
+        "description": "CRITICAL TYPE MISMATCH: types.ts define meta.totalPages mas redemptions.ts usa meta.pageCount",
+        "expected": "Consistência entre ListRedemptionsResponse.meta (types.ts) e RedemptionHistoryResponseSchema.meta (redemptions.ts)",
+        "actual": "types.ts tem 'totalPages', redemptions.ts tem 'pageCount'. Dois schemas diferentes para mesma API!",
+        "fix": "Padronizar em pageCount (como está no Zod schema) e remover types.ts duplicado ou unificar"
+      },
+      {
+        "type": "contract_mismatch",
+        "severity": "critical",
+        "file": [
+          "/home/obushido/prd-do-matheus/apps/admin/lib/api/types.ts:17",
+          "/home/obushido/prd-do-matheus/apps/api/prisma/schema.prisma:54"
+        ],
+        "description": "MISSING ENUM VALUE: Frontend types.ts define DispatchChannel sem 'TXT', mas backend Prisma tem TXT",
+        "expected": "DispatchChannel = WHATSAPP | EMAIL | TXT | UNSPECIFIED",
+        "actual": "Frontend redemptions.ts tem apenas WHATSAPP | EMAIL | UNSPECIFIED. Falta TXT!",
+        "fix": "Adicionar TXT ao DispatchChannelSchema em redemptions.ts linha 6"
+      },
+      {
+        "type": "contract_mismatch",
+        "severity": "high",
+        "file": [
+          "/home/obushido/prd-do-matheus/apps/admin/lib/api/users.ts:48",
+          "/home/obushido/prd-do-matheus/apps/api/prisma/schema.prisma:98"
+        ],
+        "description": "CreateUserPayload exige passwordHash mas deveria ser password. Backend faz hash, não frontend",
+        "expected": "CreateUserPayload { password: string } - backend hasheia",
+        "actual": "CreateUserPayload { passwordHash: string } - cliente não deveria enviar hash!",
+        "fix": "Mudar passwordHash para password no tipo e deixar backend fazer bcrypt hash"
+      },
+      {
+        "type": "integration_break",
+        "severity": "high",
+        "file": "/home/obushido/prd-do-matheus/apps/admin/lib/api/imports.ts:1-88",
+        "description": "imports.ts usa apiClient (axios) enquanto todos outros módulos usam apiRequest (fetch + Zod)",
+        "expected": "Consistência: todos módulos usam apiRequest com validação Zod",
+        "actual": "imports.ts usa apiClient.post diretamente sem validação de schema",
+        "fix": "Refatorar para usar apiRequest com schemas Zod como os outros módulos"
+      },
+      {
+        "type": "contract_mismatch",
+        "severity": "medium",
+        "file": [
+          "/home/obushido/prd-do-matheus/apps/admin/lib/api/ledger.ts:26",
+          "/home/obushido/prd-do-matheus/apps/api/prisma/schema.prisma:212"
+        ],
+        "description": "LedgerActivityItem.partner é optional mas no schema Prisma, LedgerEntry.user é obrigatório",
+        "expected": "Atividades de ledger sempre devem ter usuário associado (userId é obrigatório)",
+        "actual": "Frontend permite partner como nullable/optional sem garantia de dados",
+        "fix": "Validar se backend sempre retorna partner quando apropriado ou tornar obrigatório"
+      },
+      {
+        "type": "test_failure",
+        "severity": "medium",
+        "file": "/home/obushido/prd-do-matheus/apps/admin/lib/api/partners.ts:45",
+        "description": "CreatePartnerPayload inclui id, createdAt, updatedAt que são gerados pelo backend. Não devem estar em Create",
+        "expected": "CreatePartnerPayload sem id, createdAt, updatedAt (auto-gerados)",
+        "actual": "Payload permite enviar esses campos. Backend pode ignorar mas tipo está errado",
+        "fix": "Remover id, createdAt, updatedAt de CreatePartnerPayload. Usar Omit se necessário"
+      },
+      {
+        "type": "contract_mismatch",
+        "severity": "medium",
+        "file": "/home/obushido/prd-do-matheus/apps/admin/lib/api/rewards.ts:11",
+        "description": "RewardSchema valida imageUrl como z.string().url() mas permite null/undefined. Backend pode retornar strings não-URL vazias",
+        "expected": "Validação robusta: ou URL válida ou null, nunca string vazia",
+        "actual": "z.string().url().nullable().optional() pode passar string vazia como null",
+        "fix": "Adicionar .refine para garantir que se não for null, deve ser URL válida"
+      },
+      {
+        "type": "performance_issue",
+        "severity": "low",
+        "file": "/home/obushido/prd-do-matheus/apps/admin/lib/api/users.ts:96",
+        "description": "cache: 'no-store' em todas as requests. Nenhum caching de dados imutáveis",
+        "expected": "Usar cache apropriado para dados que não mudam frequentemente (ex: lista de parceiros)",
+        "actual": "Todas as APIs fazem requests frescos sempre, mesmo para dados estáticos",
+        "fix": "Implementar estratégia de cache: revalidate para listas, no-store apenas para dados críticos"
+      },
+      {
+        "type": "integration_break",
+        "severity": "low",
+        "file": "/home/obushido/prd-do-matheus/apps/admin/lib/api/redemptions.ts:147-152",
+        "description": "getRewardDetail usa /api/catalog/{id} mas outras APIs usam /api/rewards. Inconsistência de rota",
+        "expected": "Consistência: todas recompensas via /api/rewards",
+        "actual": "getRewardDetail usa endpoint diferente /api/catalog",
+        "fix": "Unificar em /api/rewards ou documentar diferença entre catalog (público) e rewards (admin)"
+      }
+    ],
+    "status": "completed"
+  },
+  "top_priorities": [
+    {
+      "rank": 1,
+      "severity": "critical",
+      "title": "TYPE MISMATCH: meta.pageCount vs meta.totalPages",
+      "description": "Dois schemas diferentes para paginação de redemptions. types.ts define totalPages mas redemptions.ts usa pageCount",
+      "file": "/home/obushido/prd-do-matheus/apps/admin/lib/api/types.ts:223 e redemptions.ts:135",
+      "fix": "Unificar schemas. Usar apenas RedemptionHistoryResponseSchema de redemptions.ts e deletar duplicata em types.ts"
+    },
+    {
+      "rank": 2,
+      "severity": "critical",
+      "title": "MISSING ERROR HANDLING: handleConfirmRedemption sem try/catch",
+      "description": "Função de resgate não trata erros. Se API falhar, usuário não recebe feedback",
+      "file": "/home/obushido/prd-do-matheus/apps/admin/app/(dashboard)/catalog/page.tsx:78-86",
+      "fix": "Adicionar try/catch com setIsLoading, toast.error e não atualizar balance se falhar"
+    },
+    {
+      "rank": 3,
+      "severity": "critical",
+      "title": "RACE CONDITION: Múltiplas chamadas fetchUsers simultâneas",
+      "description": "useEffect com dependências pode causar race condition. Dados podem aparecer fora de ordem",
+      "file": "/home/obushido/prd-do-matheus/apps/admin/app/(admin)/users/page.tsx:73-75",
+      "fix": "Implementar debounce (300ms) no searchTerm e AbortController para cancelar requests pendentes"
+    },
+    {
+      "rank": 4,
+      "severity": "critical",
+      "title": "MISSING ENUM VALUE: DispatchChannel sem TXT",
+      "description": "Backend Prisma define TXT em DispatchChannel mas frontend não tem. Pode quebrar se backend enviar TXT",
+      "file": "/home/obushido/prd-do-matheus/apps/admin/lib/api/redemptions.ts:5-7",
+      "fix": "Adicionar TXT ao enum: z.enum(['WHATSAPP', 'EMAIL', 'TXT', 'UNSPECIFIED'])"
+    },
+    {
+      "rank": 5,
+      "severity": "critical",
+      "title": "WRONG PASSWORD FIELD: passwordHash deveria ser password",
+      "description": "CreateUserPayload exige passwordHash mas cliente não deve enviar hash. Backend deve hashear",
+      "file": "/home/obushido/prd-do-matheus/apps/admin/lib/api/users.ts:48",
+      "fix": "Mudar para password: string. Backend API deve receber password plano e aplicar bcrypt"
+    },
+    {
+      "rank": 6,
+      "severity": "high",
+      "title": "NO VALIDATION: imports.ts sem Zod schema",
+      "description": "importUsers e importPoints retornam dados sem validação Zod. Inconsistente com outros módulos",
+      "file": "/home/obushido/prd-do-matheus/apps/admin/lib/api/imports.ts:52-87",
+      "fix": "Criar ImportUsersResponseSchema e ImportPointsResponseSchema com Zod. Usar apiRequest ao invés de apiClient.post"
+    },
+    {
+      "rank": 7,
+      "severity": "high",
+      "title": "BROKEN ERROR HANDLING: error.response assume Axios",
+      "description": "Toast de erro usa error.response?.data?.message (Axios) mas imports.ts deveria usar fetch (ApiError)",
+      "file": "/home/obushido/prd-do-matheus/apps/admin/components/imports/import-users-dialog.tsx:86-88",
+      "fix": "Usar ApiError: catch (error) { if (error instanceof ApiError) { toast.error(error.message) } }"
+    },
+    {
+      "rank": 8,
+      "severity": "high",
+      "title": "PROMISE.ALL sem resiliência",
+      "description": "Promise.all em catalog page falha tudo se uma request falhar. Deveria ser Promise.allSettled",
+      "file": "/home/obushido/prd-do-matheus/apps/admin/app/(dashboard)/catalog/page.tsx:40-54",
+      "fix": "Usar Promise.allSettled e tratar cada resultado individualmente. Mostrar parcial se possível"
+    },
+    {
+      "rank": 9,
+      "severity": "high",
+      "title": "CLIENT-SIDE PAGINATION quebrada",
+      "description": "History page faz paginação client-side com slice() mas API já limita resultados. Não funciona",
+      "file": "/home/obushido/prd-do-matheus/apps/admin/app/(dashboard)/history/page.tsx:58-61",
+      "fix": "Implementar paginação server-side com cursor. Remover slice() e usar nextCursor da API"
+    },
+    {
+      "rank": 10,
+      "severity": "high",
+      "title": "INCONSISTENT API CLIENT: Axios e Fetch juntos",
+      "description": "Projeto usa dois clientes HTTP: axios-client.ts e api/client.ts. Duplicação e inconsistência",
+      "file": "/home/obushido/prd-do-matheus/apps/admin/lib/axios-client.ts e api/client.ts",
+      "fix": "Remover axios-client.ts. Migrar imports.ts para usar apiRequest (fetch nativo)"
+    }
+  ],
+  "recommendations": [
+    "CRITICAL: Unificar schemas de API. Deletar types.ts duplicado e usar apenas schemas Zod validados",
+    "CRITICAL: Adicionar error boundaries em páginas principais para capturar erros não tratados",
+    "HIGH: Implementar debounce e AbortController em todas as search inputs para evitar race conditions",
+    "HIGH: Refatorar imports.ts para usar apiRequest com validação Zod consistente",
+    "HIGH: Adicionar loading states em TODAS as operações assíncronas. Algumas páginas faltam isLoading",
+    "MEDIUM: Implementar retry logic com exponential backoff para requests que falharem",
+    "MEDIUM: Adicionar timeout em todas as requests API (ex: 30 segundos)",
+    "MEDIUM: Usar React Query ou SWR para cache inteligente e refetch automático",
+    "LOW: Adicionar telemetria (Sentry/DataDog) para monitorar erros de API em produção",
+    "LOW: Criar testes de integração E2E com Playwright para fluxos críticos (resgate, importação)"
+  ],
+  "security_notes": [
+    "passwordHash sendo enviado do cliente é CRÍTICO. Se cliente envia hash, qualquer pessoa pode criar usuário com hash conhecido",
+    "Validar se backend realmente está validando permissões (ADMIN) antes de criar/editar usuários",
+    "importUsers pode ser vetor de DoS se não houver rate limiting. Arquivos grandes (25MB) podem sobrecarregar servidor"
+  ],
+  "performance_notes": [
+    "cache: 'no-store' em todas as APIs é excessivo. Implementar estratégia de cache granular",
+    "Array.from(new Set(...)) sem useMemo pode causar lag em listas grandes",
+    "Promise.all pode ser otimizado com Promise.allSettled para resiliência sem perder paralelismo"
+  ]
+}

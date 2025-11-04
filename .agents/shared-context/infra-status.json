@@ -1,0 +1,19 @@
+{
+  "foundation": {
+    "complete": true,
+    "monorepo_ready": true,
+    "workspaces": ["apps/api", "apps/admin", "apps/mobile"],
+    "configs": {
+      "typescript": "tsconfig.base.json",
+      "env_example": ".env.example",
+      "gitignore": ".gitignore",
+      "editorconfig": ".editorconfig"
+    },
+    "documentation": {
+      "readme": "README.md",
+      "architecture": "docs/ARCHITECTURE.md",
+      "env_guide": "docs/.env-guide.md"
+    },
+    "timestamp": "2025-11-01T11:32:54-03:00"
+  }
+}

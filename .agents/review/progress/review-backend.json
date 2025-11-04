@@ -1,0 +1,12 @@
+{
+  "agent": "review-backend",
+  "status": "completed",
+  "typescript_check": "fail",
+  "contracts_validation": "partial",
+  "error_handling": "pass",
+  "prisma_validation": "pass",
+  "build": "failed",
+  "issues_found": 19,
+  "critical_issues": 12,
+  "timestamp": "2025-11-01T12:00:00-03:00"
+}

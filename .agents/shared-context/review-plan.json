@@ -1,0 +1,78 @@
+{
+  "review_started_at": "2025-11-01T07:55:00-03:00",
+  "review_id": "review-2025-11-01",
+  "prd_path": "/home/obushido/prd-do-matheus/PRD.md",
+  "project_name": "GMClinicas Sustainability Rewards Platform",
+  "stack": {
+    "backend": "Node.js 22 + Fastify + TypeScript + Prisma",
+    "frontend": "Next.js + TypeScript + Tailwind CSS",
+    "database": "PostgreSQL + Prisma",
+    "tests": "Vitest + Playwright"
+  },
+  "areas": {
+    "backend": {
+      "subagent": "subagent-review-backend",
+      "status": "pending",
+      "responsibility": "Review API, auth, business logic, Prisma integration",
+      "workers": ["review-backend-build", "review-backend-tests", "review-backend-code", "review-backend-prd"]
+    },
+    "frontend": {
+      "subagent": "subagent-review-frontend",
+      "status": "pending",
+      "responsibility": "Review Next.js app, components, pages, accessibility",
+      "workers": ["review-frontend-build", "review-frontend-tests", "review-frontend-code", "review-frontend-a11y", "review-frontend-prd"]
+    },
+    "database": {
+      "subagent": "subagent-review-database",
+      "status": "pending",
+      "responsibility": "Review Prisma schema, migrations, relations",
+      "workers": ["review-db-schema", "review-db-migrations", "review-db-relations"]
+    },
+    "tests": {
+      "subagent": "subagent-review-tests",
+      "status": "pending",
+      "responsibility": "Execute and validate all tests (unit, E2E, coverage)",
+      "workers": ["review-tests-unit", "review-tests-e2e", "review-tests-coverage"]
+    },
+    "infra": {
+      "subagent": "subagent-review-infra",
+      "status": "pending",
+      "responsibility": "Review Docker, CI/CD, scripts",
+      "workers": ["review-docker", "review-ci", "review-scripts"]
+    }
+  },
+  "coordination": {
+    "questions_channel": ".agents/coordination/questions.jsonl",
+    "answers_channel": ".agents/coordination/answers.jsonl",
+    "notifications_channel": ".agents/coordination/notifications.jsonl",
+    "polling_interval_seconds": 120
+  },
+  "prd_requirements": {
+    "user_interface": [
+      "Cadastro de usuário (campos: nome, CPF, email, telefone, endereço, senha)",
+      "Painel do usuário (saldo de pontos, histórico, shopping)",
+      "Shopping de recompensas (filtros, imagens, descrição)",
+      "Resgate de prêmios (geração .txt, envio WhatsApp/email)"
+    ],
+    "admin_interface": [
+      "Cadastro de parceiros (nome, responsável, contato, logo)",
+      "Cadastro de produtos (nome, imagem, descrição, pontos, status)",
+      "Gestão de pontos (tabela equivalência, lançamento manual/massa)",
+      "Importação via planilha (.xlsx/.csv)"
+    ],
+    "integrations": [
+      "Upload/importação planilha",
+      "Envio WhatsApp (wa.me ou API)",
+      "Envio email (SMTP)",
+      "Exportação relatórios (.xlsx)"
+    ]
+  },
+  "success_criteria": {
+    "builds_pass": false,
+    "tests_pass": false,
+    "prd_compliance": false,
+    "code_quality": false,
+    "no_blockers": false
+  },
+  "last_updated": "2025-11-01T07:55:00-03:00"
+}

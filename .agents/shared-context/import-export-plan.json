@@ -1,0 +1,176 @@
+{
+  "version": "2025-11-01T10:58:00-03:00",
+  "source": "subagent-integrations",
+  "imports": {
+    "users": {
+      "description": "Carga inicial e atualizações em massa de participantes e contatos de parceiros.",
+      "supported_formats": ["xlsx", "csv"],
+      "encoding": "UTF-8 (UTF-8 with BOM accepted for CSV)",
+      "required_columns": [
+        "cpf",
+        "name",
+        "email"
+      ],
+      "optional_columns": [
+        "phone",
+        "address",
+        "partner_code",
+        "role",
+        "status",
+        "initial_points",
+        "tags"
+      ],
+      "column_notes": {
+        "cpf": "Somente números; validado via algoritmo oficial; utilizado como chave idempotente primária.",
+        "partner_code": "Código legível único do parceiro; mapeado para Partner.code antes de vincular partnerId.",
+        "role": "Valores permitidos: MEMBER, ADMIN, PARTNER_ADMIN; default MEMBER.",
+        "status": "Valores permitidos: ACTIVE, INACTIVE, INVITED; default ACTIVE.",
+        "initial_points": "Inteiro >= 0; se presente, gera LedgerEntry com origin=IMPORT_INITIAL.",
+        "tags": "Lista separada por vírgula para segmentações futuras (persistência opcional)."
+      },
+      "validations": [
+        "CPF e email únicos (case-insensitive).",
+        "Parceiros referenciados precisam existir; caso contrário registrar erro.",
+        "Campos obrigatórios não podem estar vazios ou em branco.",
+        "Máscara de PII em logs e relatórios de erro (CPF/email com parcial)."
+      ],
+      "idempotency": {
+        "strategy": "Rejeitar/ignorar linhas cujo CPF ou email já exista na base para o mesmo partner. Permitir atualização se flag override=true for passada pelo painel.",
+        "keys": ["cpf", "email"],
+        "batch_tracking": {
+          "table": "ImportBatch",
+          "summary_fields": ["totalRows", "processedRows", "failedRows"],
+          "file_hash": "SHA256 aplicado ao binário da planilha."
+        }
+      },
+      "logging": {
+        "application_log": "logs/integrations/import-users.log",
+        "masking": {
+          "cpf": "*********{last4}",
+          "email": "{first_letter}***@{domain}"
+        },
+        "audit": {
+          "entity": "User",
+          "action": "IMPORT_USER",
+          "metadata": ["batchId", "rowNumber", "status"]
+        }
+      },
+      "error_handling": {
+        "mode": "collect",
+        "report": "Armazena XLSX com linhas inválidas em storage temporário; URL em ImportBatch.errorReportUrl.",
+        "retry_policy": "Linhas falhas podem ser reimportadas em novo batch com mesmo file_hash após correção."
+      }
+    },
+    "points": {
+      "description": "Lançamento em massa de pontos, ajustes de saldo e reversões via planilha.",
+      "supported_formats": ["xlsx", "csv"],
+      "required_columns": [
+        "transaction_id",
+        "cpf",
+        "points",
+        "reason"
+      ],
+      "optional_columns": [
+        "activity_code",
+        "occurred_at",
+        "partner_code",
+        "metadata"
+      ],
+      "column_notes": {
+        "transaction_id": "Identificador externo único fornecido pela operação; usado como chave idempotente.",
+        "points": "Inteiro > 0; valores negativos somente em modo ajuste (feature futura).",
+        "occurred_at": "ISO-8601; default = data de importação.",
+        "metadata": "JSON string opcional para notas adicionais; validada via JSON.parse."
+      },
+      "validations": [
+        "Usuário identificado por CPF precisa existir e estar ACTIVE.",
+        "Pontos devem ser maiores que zero.",
+        "activity_code deve existir na tabela PointRule quando fornecido (fase-2).",
+        "Parceiro precisa existir quando partner_code preenchido.",
+        "transaction_id único dentro da tabela LedgerEntry (type=IMPORT)."
+      ],
+      "idempotency": {
+        "strategy": "Upsert por transaction_id; se já processado, linha é ignorada e registrada como skipped.",
+        "batch_tracking": {
+          "table": "ImportBatch",
+          "summary_fields": ["totalRows", "processedRows", "failedRows"],
+          "import_type": "POINTS"
+        },
+        "ledger": {
+          "type": "IMPORT",
+          "fields": ["userId", "points", "reason", "batchId", "externalReference=transaction_id"]
+        }
+      },
+      "logging": {
+        "application_log": "logs/integrations/import-points.log",
+        "masking": {
+          "cpf": "*********{last4}"
+        },
+        "audit": {
+          "entity": "LedgerEntry",
+          "action": "IMPORT_POINTS",
+          "metadata": ["batchId", "rowNumber", "transaction_id", "status"]
+        }
+      },
+      "error_handling": {
+        "mode": "collect",
+        "report": "Linhas inválidas registradas em XLSX com colunas de erro; link expira em 24h.",
+        "retry_policy": "Novas tentativas devem usar transaction_id único ou passar flag allow_retry para permitir atualização."
+      }
+    }
+  },
+  "exports": {
+    "reports": {
+      "description": "Geração de planilha consolidada com múltiplas abas para auditoria e acompanhamento.",
+      "supported_formats": ["xlsx"],
+      "sheets": {
+        "Users": {
+          "columns": ["id", "name", "cpf_masked", "email_masked", "partner", "status", "createdAt", "lastLogin"],
+          "filters": ["dateFrom", "dateTo", "status", "partnerId"]
+        },
+        "Ledger": {
+          "columns": ["entryId", "userId", "cpf_masked", "type", "points", "reason", "balanceAfter", "createdAt", "importBatchId"],
+          "filters": ["dateFrom", "dateTo", "type", "partnerId"]
+        },
+        "Redemptions": {
+          "columns": ["redemptionId", "userId", "partner", "reward", "points", "status", "dispatchedAt"],
+          "filters": ["dateFrom", "dateTo", "status", "partnerId"]
+        },
+        "Catalog": {
+          "columns": ["rewardId", "name", "partner", "pointsCost", "status", "updatedAt"],
+          "filters": ["status", "partnerId"]
+        }
+      },
+      "generation": {
+        "library": "exceljs",
+        "timezone": "America/Sao_Paulo",
+        "filename_pattern": "loyalty_reports_{timestamp}.xlsx",
+        "storage": "S3 compatível ou filesystem temp/exports; link presign expira em 24h"
+      },
+      "logging": {
+        "application_log": "logs/integrations/export-reports.log",
+        "audit": {
+          "entity": "ExportTask",
+          "action": "GENERATE_REPORT",
+          "metadata": ["requesterId", "filters", "output"]
+        }
+      }
+    }
+  },
+  "dispatch": {
+    "fallback_chain": ["whatsapp", "smtp", "txt"],
+    "notes": "Alinhado com PRD: primeira tentativa via wa.me ou provider configurado; se falhar, email com TXT anexado; fallback final gera arquivo .txt disponível para download.",
+    "logging": {
+      "application_log": "logs/integrations/dispatch.log",
+      "masking": {
+        "phone": "*******{last3}",
+        "email": "{first_letter}***@{domain}"
+      },
+      "audit": {
+        "entity": "DispatchJob",
+        "action": "SEND_ORDER",
+        "metadata": ["redemptionId", "provider", "status", "attempt"]
+      }
+    }
+  }
+}

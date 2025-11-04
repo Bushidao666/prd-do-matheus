@@ -1,0 +1,11 @@
+{
+  "agent": "subagent-review-frontend-admin",
+  "status": "running",
+  "pid": 43324,
+  "log_file": ".agents/logs/subagent-review-frontend-admin.log",
+  "prompt_file": "prompts/subagents/review-frontend-admin.md",
+  "args": "-y --model gemini-2.5-pro",
+  "timeout_ms": 1800000,
+  "started_at": "2025-11-01T23:52:06-03:00",
+  "last_updated": "2025-11-01T23:52:06-03:00"
+}

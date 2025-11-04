@@ -1,0 +1,40 @@
+{
+  "name": "@foundation/monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Monorepo base for sustainability loyalty platform.",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev": "npm run dev --workspaces --if-present",
+    "dev:api": "npm run dev --workspace apps/api",
+    "dev:admin": "npm run dev --workspace apps/admin",
+    "dev:mobile": "npm run dev --workspace apps/mobile",
+    "build": "npm run build --workspaces --if-present",
+    "build:api": "npm run build --workspace apps/api",
+    "build:admin": "npm run build --workspace apps/admin",
+    "build:mobile": "npm run build --workspace apps/mobile",
+    "lint": "npm run lint --workspaces --if-present",
+    "lint:api": "npm run lint --workspace apps/api",
+    "lint:admin": "npm run lint --workspace apps/admin",
+    "lint:mobile": "npm run lint --workspace apps/mobile",
+    "test": "npm run test --workspaces --if-present",
+    "test:api": "npm run test --workspace apps/api",
+    "test:admin": "npm run test --workspace apps/admin",
+    "test:mobile": "npm run test --workspace apps/mobile",
+    "test:api": "vitest run --config ./apps/api/vitest.config.ts",
+    "test:api:watch": "vitest --config ./apps/api/vitest.config.ts",
+    "test:api:coverage": "vitest run --coverage --config ./apps/api/vitest.config.ts"
+  },
+  "workspaces": [
+    "apps/*",
+    "libs/*"
+  ],
+  "devDependencies": {
+    "@vitest/coverage-v8": "^4.0.6",
+    "supertest": "^7.1.4",
+    "typescript": "^5.4.5",
+    "vitest": "^4.0.6"
+  }
+}

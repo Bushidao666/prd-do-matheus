@@ -1,0 +1,11 @@
+{
+  "agent": "worker-mobile-performance",
+  "status": "running",
+  "pid": 36010,
+  "log_file": ".agents/logs/worker-mobile-performance.log",
+  "prompt_file": "prompts/workers/mobile-performance.md",
+  "args": "-y --model gemini-1.5-flash",
+  "timeout_ms": 3600000,
+  "started_at": "2025-11-01T23:44:09-03:00",
+  "last_updated": "2025-11-01T23:44:09-03:00"
+}

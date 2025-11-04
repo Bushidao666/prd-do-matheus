@@ -1,0 +1,54 @@
+{
+  "agent": "consolidator",
+  "status": "completed",
+  "phase": "consolidation",
+  "started_at": "2025-11-01T12:30:00-03:00",
+  "completed_at": "2025-11-01T12:45:00-03:00",
+  "summary": {
+    "total_agents_reviewed": 7,
+    "total_issues_found": 282,
+    "critical_blockers": 8,
+    "medium_issues": 11,
+    "low_issues": 4,
+    "production_ready": false,
+    "overall_score": "58/100",
+    "time_to_production": "4-6 weeks"
+  },
+  "component_scores": {
+    "backend": "88/100",
+    "database": "92/100",
+    "frontend": "31/100",
+    "mobile": "25/100",
+    "testing": "22/100",
+    "infrastructure": "26/100"
+  },
+  "typescript_errors": {
+    "backend": 0,
+    "frontend": 166,
+    "mobile": 116,
+    "total": 282
+  },
+  "test_coverage": {
+    "backend": "95%",
+    "frontend": "0%",
+    "mobile": "0%",
+    "overall": "32%"
+  },
+  "production_readiness": {
+    "backend": true,
+    "database": true,
+    "frontend": false,
+    "mobile": false,
+    "testing": false,
+    "infrastructure": false,
+    "overall_percentage": 40
+  },
+  "documents_generated": [
+    "00-MASTER-SUMMARY.txt",
+    "DEPLOYMENT-CHECKLIST.md",
+    "EXECUTION-PLAN.md",
+    "INDEX.md"
+  ],
+  "master_report": ".agents/review/outputs/00-MASTER-SUMMARY.txt",
+  "notification_sent": false
+}

@@ -1,0 +1,220 @@
+{
+  "subagent": "database-migrations",
+  "timestamp": "2025-11-01T23:05:00Z",
+  "total_files_analyzed": 4,
+  "total_findings": 13,
+
+  "summary": {
+    "critical": 3,
+    "high": 5,
+    "medium": 3,
+    "low": 2
+  },
+
+  "layer_1_static_analysis": {
+    "findings": [
+      {
+        "type": "schema_mismatch",
+        "severity": "critical",
+        "file": "apps/api/prisma/schema.prisma:282-297",
+        "description": "PasswordResetToken model exists in schema.prisma but has NO corresponding migration",
+        "suggestion": "Create migration for PasswordResetToken table or remove from schema if not needed yet"
+      },
+      {
+        "type": "missing_index",
+        "severity": "medium",
+        "file": "apps/api/prisma/schema.prisma:117-119",
+        "description": "User table has separate indices on email and cpf but these are already UNIQUE constraints, making indices redundant",
+        "suggestion": "Remove @@index([email]) and @@index([cpf]) as UNIQUE constraints already create indices"
+      },
+      {
+        "type": "config_warning",
+        "severity": "low",
+        "file": "apps/api/prisma/schema.prisma:326-350",
+        "description": "PointRule and Settings models are marked as @@ignore (Phase 2), but still generate overhead in schema",
+        "suggestion": "Move to separate schema file or comment out until Phase 2 implementation"
+      }
+    ],
+    "status": "completed"
+  },
+
+  "layer_2_business_logic": {
+    "findings": [
+      {
+        "type": "migration_issue",
+        "severity": "critical",
+        "file": "apps/api/prisma/migrations/20251101_init/migration.sql:207",
+        "description": "LedgerEntry.externalReference already has UNIQUE constraint in init migration (line 207)",
+        "impact": "Previously deleted migration 20251101114209 was a duplicate attempting to add same constraint",
+        "fix": "Already fixed - migration was deleted. Verify no other duplicate migrations exist",
+        "code_snippet": "CREATE UNIQUE INDEX \"LedgerEntry_externalReference_key\" ON \"LedgerEntry\"(\"externalReference\");"
+      },
+      {
+        "type": "cascade_issue",
+        "severity": "high",
+        "file": "apps/api/prisma/migrations/20251101_init/migration.sql:261",
+        "description": "LedgerEntry.userId has ON DELETE RESTRICT - deleting user will FAIL if ledger entries exist",
+        "impact": "Cannot delete users with transaction history. This is likely intentional for audit trail but should be documented",
+        "fix": "Either: (1) Keep RESTRICT and document, or (2) Change to SET NULL if user deletion should be allowed",
+        "code_snippet": "ALTER TABLE \"LedgerEntry\" ADD CONSTRAINT \"LedgerEntry_userId_fkey\" FOREIGN KEY (\"userId\") REFERENCES \"User\"(\"id\") ON DELETE RESTRICT"
+      },
+      {
+        "type": "cascade_issue",
+        "severity": "high",
+        "file": "apps/api/prisma/migrations/20251101_init/migration.sql:252-258",
+        "description": "Redemption has ON DELETE RESTRICT for userId, rewardId, and partnerId - prevents deletion of any referenced entities",
+        "impact": "Cannot delete users, rewards, or partners with redemption history. May cause operational issues",
+        "fix": "Consider soft-delete pattern or changing to SET NULL for less critical foreign keys",
+        "code_snippet": "ON DELETE RESTRICT on Redemption.userId, Redemption.rewardId, Redemption.partnerId"
+      },
+      {
+        "type": "cascade_issue",
+        "severity": "high",
+        "file": "apps/api/prisma/schema.prisma:292",
+        "description": "PasswordResetToken has ON DELETE CASCADE but table doesn't exist in migrations",
+        "impact": "Schema drift - code references cascade behavior for non-existent table",
+        "fix": "Create migration for PasswordResetToken table with proper cascade behavior",
+        "code_snippet": "user User @relation(fields: [userId], references: [id], onDelete: Cascade)"
+      },
+      {
+        "type": "missing_constraint",
+        "severity": "high",
+        "file": "apps/api/prisma/schema.prisma:299-320",
+        "description": "DispatchLog.status is TEXT without enum constraint or check constraint",
+        "impact": "Can store any string value, making status tracking unreliable and prone to typos",
+        "fix": "Create enum DispatchStatus and use it, or add CHECK constraint for allowed values",
+        "code_snippet": "status          String"
+      },
+      {
+        "type": "data_integrity",
+        "severity": "medium",
+        "file": "apps/api/prisma/schema.prisma:152-153",
+        "description": "Reward.stock is nullable (Int?) but no validation prevents redemption when stock is null or zero",
+        "impact": "Digital products with null stock are OK, but physical products need stock validation in code",
+        "fix": "Add CHECK constraint (stock IS NULL OR stock >= 0) and implement code-level validation before redemption",
+        "code_snippet": "stock       Int?"
+      },
+      {
+        "type": "performance_issue",
+        "severity": "medium",
+        "file": "apps/api/prisma/schema.prisma:217",
+        "description": "LedgerEntry has composite index on (userId, createdAt) but common queries may need (userId, type) for filtering EARN vs REDEEM",
+        "impact": "Queries filtering by user and transaction type may be slower without proper index",
+        "fix": "Consider adding @@index([userId, type]) for common filtering scenarios",
+        "code_snippet": "@@index([userId, createdAt])"
+      }
+    ],
+    "gemini_workers_spawned": 1,
+    "status": "completed"
+  },
+
+  "layer_3_integration": {
+    "findings": [
+      {
+        "type": "seed_data_issue",
+        "severity": "high",
+        "file": "apps/api/prisma/seed.ts:343",
+        "description": "Seed creates refresh token with bcrypt hash of 'sample-token-hash' which is NOT how refresh tokens should work",
+        "expected": "Refresh token should store hash of actual random token, not hash of placeholder string",
+        "actual": "tokenHash: await bcrypt.hash('sample-token-hash', 10)",
+        "fix": "Generate proper random token using crypto.randomBytes() and hash that",
+        "code_snippet": "tokenHash: await bcrypt.hash('sample-token-hash', 10)"
+      },
+      {
+        "type": "seed_data_issue",
+        "severity": "medium",
+        "file": "apps/api/prisma/seed.ts:244",
+        "description": "Ledger entry for redemption uses negative points (-5000) but should validate totalPoints matches redemption.totalPoints",
+        "expected": "Ledger points should equal -(redemption.totalPoints)",
+        "actual": "Hardcoded -5000 which happens to match but could diverge",
+        "fix": "Use redemption1.totalPoints variable instead of hardcoding: points: -redemption1.totalPoints"
+      },
+      {
+        "type": "missing_seed_data",
+        "severity": "low",
+        "file": "apps/api/prisma/seed.ts",
+        "description": "No seed data for PasswordResetToken table (but table doesn't exist in migrations anyway)",
+        "expected": "Either create migration + seed, or remove from schema",
+        "actual": "Model exists but no migration and no seed",
+        "fix": "Align schema, migration, and seed - create all three or remove all three"
+      }
+    ],
+    "status": "completed"
+  },
+
+  "top_priorities": [
+    {
+      "rank": 1,
+      "severity": "critical",
+      "category": "Schema Drift",
+      "description": "PasswordResetToken model exists in schema.prisma but has NO migration - schema and database are out of sync",
+      "file": "apps/api/prisma/schema.prisma:282-297",
+      "fix": "Create migration: prisma migrate dev --name add_password_reset_token",
+      "migration_sql_preview": "CREATE TABLE \"PasswordResetToken\" (\n  \"id\" TEXT NOT NULL,\n  \"userId\" TEXT NOT NULL,\n  \"token\" TEXT NOT NULL,\n  \"expiresAt\" TIMESTAMP(3) NOT NULL,\n  \"used\" BOOLEAN NOT NULL DEFAULT false,\n  \"usedAt\" TIMESTAMP(3),\n  \"createdAt\" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  CONSTRAINT \"PasswordResetToken_pkey\" PRIMARY KEY (\"id\")\n);\n\nCREATE UNIQUE INDEX \"PasswordResetToken_token_key\" ON \"PasswordResetToken\"(\"token\");\nCREATE INDEX \"PasswordResetToken_userId_idx\" ON \"PasswordResetToken\"(\"userId\");\nCREATE INDEX \"PasswordResetToken_token_idx\" ON \"PasswordResetToken\"(\"token\");\nCREATE INDEX \"PasswordResetToken_expiresAt_idx\" ON \"PasswordResetToken\"(\"expiresAt\");\n\nALTER TABLE \"PasswordResetToken\" ADD CONSTRAINT \"PasswordResetToken_userId_fkey\" FOREIGN KEY (\"userId\") REFERENCES \"User\"(\"id\") ON DELETE CASCADE ON UPDATE CASCADE;"
+    },
+    {
+      "rank": 2,
+      "severity": "critical",
+      "category": "Migration Duplicate",
+      "description": "externalReference UNIQUE constraint already exists in init migration - duplicate migration was correctly deleted",
+      "file": "apps/api/prisma/migrations/20251101_init/migration.sql:207",
+      "fix": "ALREADY FIXED - Migration 20251101114209_add_external_reference_to_ledger_entry was deleted. Verify no other duplicates exist by diffing schema vs migrations",
+      "verification_command": "prisma migrate status"
+    },
+    {
+      "rank": 3,
+      "severity": "high",
+      "category": "Cascade Constraints",
+      "description": "Multiple ON DELETE RESTRICT constraints prevent deletion of users/partners/rewards with transaction history",
+      "files": [
+        "apps/api/prisma/migrations/20251101_init/migration.sql:261 (LedgerEntry.userId)",
+        "apps/api/prisma/migrations/20251101_init/migration.sql:252 (Redemption.userId)",
+        "apps/api/prisma/migrations/20251101_init/migration.sql:255 (Redemption.rewardId)",
+        "apps/api/prisma/migrations/20251101_init/migration.sql:258 (Redemption.partnerId)",
+        "apps/api/prisma/migrations/20251101_init/migration.sql:279 (RefreshToken.userId)"
+      ],
+      "fix": "Decision needed: (1) Keep RESTRICT for audit trail integrity and implement soft-delete in application code, OR (2) Change to SET NULL for non-critical FKs like Redemption.partnerId",
+      "recommendation": "KEEP RESTRICT for LedgerEntry.userId and Redemption.userId (financial audit trail), but consider SET NULL for Redemption.partnerId (less critical)"
+    },
+    {
+      "rank": 4,
+      "severity": "high",
+      "category": "Data Integrity",
+      "description": "DispatchLog.status is plain TEXT without enum or constraint - allows any value including typos",
+      "file": "apps/api/prisma/schema.prisma:306",
+      "fix": "Create enum DispatchLogStatus with values like PENDING, SENT, FAILED, RETRYING and change schema:\n\nenum DispatchLogStatus {\n  PENDING\n  SENT\n  FAILED\n  RETRYING\n}\n\nmodel DispatchLog {\n  ...\n  status DispatchLogStatus @default(PENDING)\n  ...\n}",
+      "migration_command": "prisma migrate dev --name add_dispatch_log_status_enum"
+    },
+    {
+      "rank": 5,
+      "severity": "high",
+      "category": "Security Issue",
+      "description": "Seed creates refresh token with bcrypt hash of hardcoded string instead of proper random token",
+      "file": "apps/api/prisma/seed.ts:343",
+      "fix": "Replace with:\n\nimport { randomBytes } from 'crypto';\n\nconst refreshToken = randomBytes(32).toString('hex');\nconst tokenHash = await bcrypt.hash(refreshToken, 10);\n\nawait prisma.refreshToken.create({\n  ...\n  tokenId: randomBytes(16).toString('hex'),\n  tokenHash,\n  ...\n});",
+      "impact": "Development-only issue, but demonstrates incorrect pattern that could leak into production"
+    }
+  ],
+
+  "recommendations": [
+    "1. URGENT: Create migration for PasswordResetToken table to align schema with database",
+    "2. URGENT: Run 'prisma migrate status' to verify no other schema drift exists",
+    "3. Create DispatchLogStatus enum to enforce status values with type safety",
+    "4. Add composite index @@index([userId, type]) on LedgerEntry for common query patterns",
+    "5. Document ON DELETE RESTRICT policy for audit trail integrity in project README",
+    "6. Implement soft-delete pattern for User/Partner/Reward models if hard deletion is needed",
+    "7. Fix seed.ts refresh token generation to use proper crypto.randomBytes()",
+    "8. Add CHECK constraint on Reward.stock: (stock IS NULL OR stock >= 0)",
+    "9. Remove redundant @@index on User.email and User.cpf (already UNIQUE)",
+    "10. Consider moving @@ignore models (PointRule, Settings) to separate file or comment out until Phase 2"
+  ],
+
+  "compliance_status": {
+    "schema_vs_migrations": "MISMATCH - PasswordResetToken missing migration",
+    "foreign_keys": "VALID - All foreign keys properly defined",
+    "indices": "GOOD - Most common queries covered, minor optimizations possible",
+    "constraints": "NEEDS_IMPROVEMENT - Missing enum for DispatchLog.status",
+    "cascades": "RESTRICTIVE - By design for audit trail, document policy",
+    "seed_quality": "NEEDS_IMPROVEMENT - Refresh token generation incorrect"
+  }
+}

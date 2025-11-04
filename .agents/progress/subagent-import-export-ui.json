@@ -1,0 +1,27 @@
+{
+  "agent": "subagent-import-export-ui",
+  "status": "completed",
+  "features": {
+    "export_reports_ui": "completed",
+    "import_users_ui": "completed",
+    "import_points_ui": "completed",
+    "navigation": "completed",
+    "sample_files": "completed"
+  },
+  "files_created": [
+    "/home/obushido/prd-do-matheus/apps/admin/lib/api/imports.ts",
+    "/home/obushido/prd-do-matheus/apps/admin/lib/api/exports.ts",
+    "/home/obushido/prd-do-matheus/apps/admin/app/(admin)/reports/page.tsx",
+    "/home/obushido/prd-do-matheus/apps/admin/app/(admin)/imports/page.tsx",
+    "/home/obushido/prd-do-matheus/apps/admin/components/imports/import-users-dialog.tsx",
+    "/home/obushido/prd-do-matheus/apps/admin/components/imports/import-points-dialog.tsx",
+    "/home/obushido/prd-do-matheus/apps/admin/components/layout/app-shell.tsx"
+  ],
+  "last_updated": "2025-11-01T12:15:00-03:00",
+  "summary": {
+    "total_files": 7,
+    "api_clients": 2,
+    "pages": 2,
+    "components": 3
+  }
+}

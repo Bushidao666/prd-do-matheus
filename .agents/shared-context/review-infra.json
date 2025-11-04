@@ -1,0 +1,6 @@
+{
+  "reviewed_at":"2025-11-01T08:17:20-03:00",
+  "docker":{"agent":"review-docker","status":"running","pid":1285870,"log":".agents/logs/review-docker.log","timeout_ms":600000,"model":"haiku","last_updated":"2025-11-01T08:16:51-03:00"},
+  "ci":{"agent":"review-ci","status":"running","pid":1286080,"log":".agents/logs/review-ci.log","timeout_ms":600000,"model":"sonnet","last_updated":"2025-11-01T08:16:51-03:00"},
+  "scripts":{"agent":"review-scripts","status":"running","pid":1286335,"log":".agents/logs/review-scripts.log","timeout_ms":600000,"model":"haiku","last_updated":"2025-11-01T08:16:51-03:00"}
+}

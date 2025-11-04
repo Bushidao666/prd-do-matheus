@@ -1,0 +1,232 @@
+{
+  "subagent": "frontend-auth-layout",
+  "timestamp": "2025-11-01T23:30:00Z",
+  "total_files_analyzed": 15,
+  "total_findings": 12,
+
+  "summary": {
+    "critical": 3,
+    "high": 4,
+    "medium": 3,
+    "low": 2
+  },
+
+  "layer_1_static_analysis": {
+    "findings": [
+      {
+        "type": "import_error",
+        "severity": "low",
+        "file": "apps/admin/app/providers.tsx:1-7",
+        "description": "AuthProvider não está importado em Providers - app não tem contexto de autenticação global",
+        "suggestion": "Importar e incluir AuthProvider no componente Providers para disponibilizar contexto de auth em toda a aplicação"
+      },
+      {
+        "type": "type_error",
+        "severity": "medium",
+        "file": "apps/admin/app/(auth)/login/page.tsx:54",
+        "description": "Tipo 'any' usado para coerção de tipo em router.push(redirect as any)",
+        "suggestion": "Remover 'as any' e garantir que redirect é do tipo correto ou usar type assertion mais seguro"
+      },
+      {
+        "type": "config_error",
+        "severity": "low",
+        "file": "apps/admin/lib/api/client.ts:40",
+        "description": "DEFAULT_BASE_URL pode ser string vazia se env vars não estiverem definidas",
+        "suggestion": "Adicionar fallback para localhost ou lançar erro se base URL não estiver configurada em produção"
+      }
+    ],
+    "status": "completed"
+  },
+
+  "layer_2_business_logic": {
+    "findings": [
+      {
+        "type": "security_vuln",
+        "severity": "critical",
+        "file": "apps/admin/lib/auth/session.ts:14-25",
+        "cwe_id": "CWE-311",
+        "description": "Session cookie armazenada com Base64URL encoding (não é criptografia) - tokens expostos em plaintext no cookie",
+        "impact": "Qualquer JavaScript no navegador pode decodificar o cookie e acessar accessToken e refreshToken. Se houver XSS, tokens são comprometidos imediatamente.",
+        "exploit_scenario": "1. Atacante injeta XSS na aplicação\n2. Lê document.cookie\n3. Decodifica base64url e obtém tokens\n4. Faz requests autenticados como vítima",
+        "fix": "OPÇÃO A (RECOMENDADO): Armazenar apenas sessionId no cookie, tokens ficam no servidor em cache/Redis\nOPÇÃO B: Criptografar cookie com AES-256-GCM usando secret do .env\nOPÇÃO C: Mover para httpOnly session-based auth sem tokens no client",
+        "code_snippet": "function encode(session: AuthSession): string {\n  return Buffer.from(JSON.stringify(session), \"utf8\").toString(\"base64url\");\n}"
+      },
+      {
+        "type": "security_vuln",
+        "severity": "critical",
+        "file": "apps/admin/middleware.ts:38-46",
+        "cwe_id": "CWE-754",
+        "description": "Middleware valida expiração do refresh token mas não valida access token - usuário pode usar access token expirado",
+        "impact": "Se access token estiver expirado mas refresh token válido, middleware deixa passar. Código subsequente pode falhar ou aceitar token inválido.",
+        "exploit_scenario": "1. Usuário faz login (access token válido por 15min)\n2. Após 15min, access token expira mas refresh token ainda válido (7 dias)\n3. Middleware deixa passar pois só checa refresh token\n4. API rejeita requests com access token expirado",
+        "fix": "Adicionar verificação de accessTokenExpiresAt no middleware:\nif (session.tokens?.accessTokenExpiresAt && session.tokens.accessTokenExpiresAt <= Date.now()) {\n  // Trigger refresh or redirect to login\n}",
+        "code_snippet": "if (session.tokens?.refreshTokenExpiresAt && session.tokens.refreshTokenExpiresAt <= Date.now()) {\n  const response = NextResponse.redirect(new URL(\"/login\", request.url));\n  response.cookies.delete(SESSION_COOKIE_NAME);\n  return response;\n}"
+      },
+      {
+        "type": "logic_bug",
+        "severity": "critical",
+        "file": "apps/admin/components/providers/auth-provider.tsx:3-67",
+        "description": "AuthProvider não está sendo usado em app/providers.tsx - contexto de autenticação não disponível globalmente",
+        "impact": "useAuth() vai lançar erro 'useAuth must be used within an AuthProvider' em qualquer componente que tentar usar",
+        "exploit_scenario": "1. Usuário navega para /dashboard\n2. Componente tenta usar useAuth()\n3. Aplicação quebra com erro de contexto não disponível",
+        "fix": "Editar apps/admin/app/providers.tsx e adicionar:\nimport { AuthProvider } from '@/components/providers/auth-provider';\n\nexport function Providers({ children }) {\n  return (\n    <ThemeProvider ...>\n      <QueryClientProvider ...>\n        <AuthProvider>\n          {children}\n        </AuthProvider>\n      </QueryClientProvider>\n    </ThemeProvider>\n  );\n}",
+        "code_snippet": "// apps/admin/app/providers.tsx\nexport function Providers({ children }: { children: ReactNode }) {\n  // AuthProvider MISSING HERE!\n  return (\n    <ThemeProvider attribute=\"class\" defaultTheme=\"system\" enableSystem>\n      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>\n      <Toaster richColors closeButton />\n    </ThemeProvider>\n  );\n}"
+      },
+      {
+        "type": "race_condition",
+        "severity": "high",
+        "file": "apps/admin/lib/auth/hooks.ts:12-32",
+        "description": "useLogin faz 2 requests sequenciais (login + store session) sem tratamento de erro intermediário",
+        "impact": "Se authClient.login() succeeds mas fetch('/api/session') fails, usuário fica logado no backend mas sem session no frontend",
+        "exploit_scenario": "1. authClient.login() retorna tokens\n2. Rede cai antes de fetch('/api/session')\n3. Tokens perdidos, usuário precisa fazer login novamente\n4. Backend tem refresh token órfão no DB",
+        "fix": "Implementar retry ou rollback:\ntry {\n  const response = await authClient.login(...);\n  try {\n    await fetch('/api/session', ...);\n  } catch (sessionError) {\n    // Opção 1: Retry\n    await fetch('/api/session', ...);\n    // Opção 2: Logout para limpar\n    await authClient.logout(response.tokens.refreshToken);\n    throw sessionError;\n  }\n}",
+        "code_snippet": "const response = await authClient.login({ email, password });\n\n// Store session in cookie via API route\nawait fetch(\"/api/session\", {\n  method: \"POST\",\n  headers: { \"Content-Type\": \"application/json\" },\n  body: JSON.stringify(response)\n});\n\nawait refreshUser();"
+      },
+      {
+        "type": "error_handling",
+        "severity": "high",
+        "file": "apps/admin/app/api/session/route.ts:24-33",
+        "description": "GET /api/session retorna 401 para usuário não autenticado, mas não limpa cookie inválido",
+        "impact": "Se cookie estiver corrompido/inválido, retorna 401 mas cookie permanece. Próxima request repete o erro (loop).",
+        "exploit_scenario": "1. Cookie corrompe (encoding issue, modificação manual)\n2. getSessionFromCookies() retorna null\n3. API retorna 401 mas não limpa cookie\n4. Frontend continua enviando cookie inválido em todas requests",
+        "fix": "Limpar cookie quando sessão inválida:\nexport async function GET() {\n  const session = getSessionFromCookies();\n  if (!session) {\n    clearSessionCookie();\n    return NextResponse.json({ user: null }, { status: 401 });\n  }\n  return NextResponse.json({ user: session.user });\n}",
+        "code_snippet": "export async function GET() {\n  const session = getSessionFromCookies();\n\n  if (!session) {\n    return NextResponse.json({ user: null }, { status: 401 });\n  }\n\n  return NextResponse.json({ user: session.user });\n}"
+      },
+      {
+        "type": "logic_bug",
+        "severity": "high",
+        "file": "apps/admin/middleware.ts:29-33",
+        "description": "Middleware redireciona usuário autenticado de /login para /dashboard mesmo se redirect param existir",
+        "impact": "Usuário logado que visita /login?redirect=/users é redirecionado para /dashboard ao invés de /users",
+        "exploit_scenario": "1. Usuário logado clica em link expirado /login?redirect=/rewards\n2. Middleware vê sessionCookie e isPublicRoute=true\n3. Ignora searchParams.redirect e redireciona para /dashboard\n4. Usuário perde destino original",
+        "fix": "Corrigir lógica:\nif (sessionCookie && isPublicRoute) {\n  const destination = request.nextUrl.searchParams.get('redirect');\n  if (destination && !PUBLIC_ROUTES.some(r => destination.startsWith(r))) {\n    return NextResponse.redirect(new URL(destination, request.url));\n  }\n  return NextResponse.redirect(new URL('/dashboard', request.url));\n}",
+        "code_snippet": "if (sessionCookie && isPublicRoute) {\n  const destination = request.nextUrl.searchParams.get(\"redirect\") || \"/dashboard\";\n  return NextResponse.redirect(new URL(destination, request.url));\n}"
+      },
+      {
+        "type": "performance_issue",
+        "severity": "medium",
+        "file": "apps/admin/components/providers/auth-provider.tsx:54-56",
+        "description": "useEffect com fetchUser no AuthProvider roda em TODA mudança de rota pois fetchUser não é memoizado corretamente",
+        "impact": "Cada navegação causa re-fetch desnecessário de /api/session aumentando latência e carga no servidor",
+        "exploit_scenario": "1. Usuário navega /dashboard -> /users\n2. AuthProvider re-renderiza\n3. fetchUser() executa novamente\n4. Request duplicado para /api/session",
+        "fix": "fetchUser já está memoizado com useCallback, mas useEffect ainda executa. Adicionar condição:\nuseEffect(() => {\n  if (!user) { // Só fetch se não tiver user\n    fetchUser();\n  }\n}, [fetchUser, user]);",
+        "code_snippet": "useEffect(() => {\n  fetchUser();\n}, [fetchUser]);"
+      }
+    ],
+    "gemini_workers_spawned": 1,
+    "status": "completed"
+  },
+
+  "layer_3_integration": {
+    "findings": [
+      {
+        "type": "contract_mismatch",
+        "severity": "high",
+        "file": "apps/admin/lib/auth/api.ts:51-59 vs apps/api/src/routes/auth/index.ts:83-93",
+        "description": "Frontend logout retorna LogoutResponse mas backend retorna 204 (no content)",
+        "expected": "Backend deveria retornar { success: boolean } conforme LogoutResponse type",
+        "actual": "Backend retorna status 204 sem body",
+        "fix": "OPÇÃO A: Atualizar backend para retornar JSON:\nreturn reply.status(200).send({ success: true });\n\nOPÇÃO B: Atualizar frontend type:\nexport interface LogoutResponse {\n  // Backend returns 204 no content\n}"
+      },
+      {
+        "type": "integration_break",
+        "severity": "medium",
+        "file": "apps/admin/components/providers/auth-provider.tsx:39-48",
+        "description": "AuthProvider logout não chama backend /api/auth/logout, apenas limpa cookie local",
+        "impact": "Refresh token não é revogado no backend, permanece válido até expiração (7 dias)",
+        "expected": "Logout deveria revogar refresh token no backend para prevenir reuso",
+        "actual": "Apenas deleta cookie local, refresh token permanece ativo no DB",
+        "fix": "Chamar backend antes de limpar cookie:\nconst logout = useCallback(async () => {\n  try {\n    const session = await fetch('/api/session').then(r => r.json());\n    if (session?.user) {\n      await authClient.logout();\n    }\n    await fetch('/api/session', { method: 'DELETE' });\n    setUser(null);\n    router.push('/login');\n  } catch (error) {\n    console.error('Logout error:', error);\n  }\n}, [router]);"
+      },
+      {
+        "type": "integration_break",
+        "severity": "medium",
+        "file": "apps/admin/lib/auth/hooks.ts:8-35",
+        "description": "useLogin não implementa token refresh quando access token expira",
+        "impact": "Após 15min (JWT_ACCESS_EXPIRES_IN), usuário precisa fazer login novamente mesmo com refresh token válido",
+        "expected": "Frontend deveria detectar 401 e tentar refresh automaticamente",
+        "actual": "Não há lógica de refresh, apenas logout manual",
+        "fix": "Implementar interceptor no ApiClient:\n// lib/api/client.ts\nprivate async requestWithRetry<T>(path, options) {\n  try {\n    return await this.request<T>(path, options);\n  } catch (error) {\n    if (error.status === 401 && !options.skipAuth) {\n      const session = await getSessionFromCookies();\n      if (session && !isAccessTokenExpired(session)) {\n        const refreshed = await authClient.refresh();\n        await fetch('/api/session', { method: 'POST', body: JSON.stringify(refreshed) });\n        return this.request<T>(path, { ...options, bearerToken: refreshed.tokens.accessToken });\n      }\n    }\n    throw error;\n  }\n}"
+      }
+    ],
+    "status": "completed"
+  },
+
+  "top_priorities": [
+    {
+      "rank": 1,
+      "severity": "critical",
+      "description": "AuthProvider não está incluído em app/providers.tsx - contexto de auth quebrado",
+      "file": "apps/admin/app/providers.tsx",
+      "fix": "Adicionar <AuthProvider> ao componente Providers envolvendo children",
+      "blocker": true
+    },
+    {
+      "rank": 2,
+      "severity": "critical",
+      "description": "Session cookie armazena tokens em Base64URL (não criptografado) - vulnerável a XSS",
+      "file": "apps/admin/lib/auth/session.ts:14-25",
+      "fix": "Implementar criptografia AES-256-GCM para cookie ou mover tokens para servidor",
+      "cwe_id": "CWE-311"
+    },
+    {
+      "rank": 3,
+      "severity": "critical",
+      "description": "Middleware não valida expiração do access token - apenas refresh token",
+      "file": "apps/admin/middleware.ts:38-46",
+      "fix": "Adicionar validação de accessTokenExpiresAt no middleware antes de permitir acesso",
+      "cwe_id": "CWE-754"
+    },
+    {
+      "rank": 4,
+      "severity": "high",
+      "description": "Logout não revoga refresh token no backend - token permanece válido",
+      "file": "apps/admin/components/providers/auth-provider.tsx:39-48",
+      "fix": "Chamar authClient.logout() antes de limpar cookie para revogar refresh token no DB",
+      "security_impact": "Refresh token pode ser reutilizado após logout"
+    },
+    {
+      "rank": 5,
+      "severity": "high",
+      "description": "useLogin tem race condition entre login e store session - pode perder tokens",
+      "file": "apps/admin/lib/auth/hooks.ts:12-32",
+      "fix": "Adicionar retry logic ou rollback quando store session falha"
+    }
+  ],
+
+  "recommendations": [
+    "URGENTE: Adicionar AuthProvider ao app/providers.tsx para ativar autenticação",
+    "SEGURANÇA: Implementar criptografia para session cookie ou usar session-based auth sem tokens no client",
+    "SEGURANÇA: Adicionar validação de access token expiry no middleware",
+    "FUNCIONALIDADE: Implementar auto-refresh de access token quando expira (usando refresh token)",
+    "ROBUSTEZ: Adicionar retry logic em useLogin para prevenir perda de tokens",
+    "CLEANUP: Chamar backend logout para revogar refresh tokens ao fazer logout",
+    "UX: Corrigir redirect logic no middleware para respeitar query param",
+    "PERFORMANCE: Otimizar useEffect no AuthProvider para evitar re-fetches desnecessários",
+    "TIPOS: Remover 'as any' type assertions em router.push calls",
+    "CONFIG: Adicionar validação de NEXT_PUBLIC_API_BASE_URL no startup para fail-fast em produção"
+  ],
+
+  "files_reviewed": [
+    "apps/admin/lib/auth/types.ts",
+    "apps/admin/lib/auth/session.ts",
+    "apps/admin/lib/auth/api.ts",
+    "apps/admin/lib/auth/hooks.ts",
+    "apps/admin/components/providers/auth-provider.tsx",
+    "apps/admin/components/layout/app-shell.tsx",
+    "apps/admin/app/layout.tsx",
+    "apps/admin/app/providers.tsx",
+    "apps/admin/app/(auth)/layout.tsx",
+    "apps/admin/app/(auth)/login/page.tsx",
+    "apps/admin/app/(dashboard)/layout.tsx",
+    "apps/admin/app/(admin)/layout.tsx",
+    "apps/admin/app/api/session/route.ts",
+    "apps/admin/middleware.ts",
+    "apps/admin/lib/api/client.ts"
+  ],
+
+  "backend_files_cross_referenced": [
+    "apps/api/src/routes/auth/index.ts",
+    "apps/api/src/services/auth/auth.service.ts"
+  ]
+}

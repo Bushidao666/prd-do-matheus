@@ -1,0 +1,11 @@
+{
+  "agent": "subagent-review-infra-db",
+  "status": "running",
+  "pid": 43508,
+  "log_file": ".agents/logs/subagent-review-infra-db.log",
+  "prompt_file": "prompts/subagents/review-infra-db.md",
+  "args": "-y --model gemini-2.5-pro",
+  "timeout_ms": 1800000,
+  "started_at": "2025-11-01T23:52:28-03:00",
+  "last_updated": "2025-11-01T23:52:28-03:00"
+}

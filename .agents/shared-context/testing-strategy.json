@@ -1,0 +1,750 @@
+{
+  "strategy_version": "1.0.0",
+  "created_at": "2025-11-01T12:50:00-03:00",
+  "overall_goal": "Achieve 80%+ test coverage across all applications",
+
+  "current_state": {
+    "backend": {
+      "coverage": "95%",
+      "total_tests": 75,
+      "passing": 50,
+      "failing": 25,
+      "status": "NEEDS_FIXES",
+      "test_files": 8
+    },
+    "frontend": {
+      "coverage": "0%",
+      "total_tests": 0,
+      "status": "NOT_STARTED",
+      "test_files": 0
+    },
+    "mobile": {
+      "coverage": "0%",
+      "total_tests": 0,
+      "status": "NOT_STARTED",
+      "test_files": 0
+    },
+    "overall": {
+      "coverage": "32%",
+      "total_tests": 75,
+      "passing": 50,
+      "failing": 25
+    }
+  },
+
+  "target_state": {
+    "backend": {
+      "coverage": "95%",
+      "total_tests": 100,
+      "passing": 100,
+      "failing": 0,
+      "status": "EXCELLENT"
+    },
+    "frontend": {
+      "coverage": "80%",
+      "total_tests": 120,
+      "passing": 120,
+      "failing": 0,
+      "status": "GOOD"
+    },
+    "mobile": {
+      "coverage": "80%",
+      "total_tests": 100,
+      "passing": 100,
+      "failing": 0,
+      "status": "GOOD"
+    },
+    "overall": {
+      "coverage": "85%",
+      "total_tests": 320,
+      "passing": 320,
+      "failing": 0
+    }
+  },
+
+  "backend_testing": {
+    "framework": "Vitest",
+    "current_coverage": "95%",
+    "target_coverage": "95%",
+    "status": "NEEDS_FIXES",
+
+    "immediate_actions": [
+      {
+        "priority": "P0",
+        "task": "Fix 25 failing RedemptionService tests",
+        "root_cause": "Tests expect class-based service, implementation is functional",
+        "solution": "Refactor RedemptionService to class-based architecture",
+        "estimated_effort": "4-6 hours",
+        "files_affected": [
+          "apps/api/src/services/redemption.service.ts",
+          "apps/api/tests/unit/redemption.service.test.ts"
+        ],
+        "steps": [
+          "1. Create RedemptionService class",
+          "2. Move all functions to class methods",
+          "3. Update dependency injection pattern",
+          "4. Update route handlers to use class instance",
+          "5. Run tests: npm test -- redemption.service.test.ts",
+          "6. Verify all 25 tests pass"
+        ]
+      }
+    ],
+
+    "additional_tests_needed": [
+      {
+        "category": "Integration Tests",
+        "description": "API route integration tests",
+        "estimated_tests": 25,
+        "estimated_effort": "3 days",
+        "priority": "P1",
+        "files_to_create": [
+          "tests/integration/auth.routes.test.ts",
+          "tests/integration/users.routes.test.ts",
+          "tests/integration/partners.routes.test.ts",
+          "tests/integration/rewards.routes.test.ts",
+          "tests/integration/redemptions.routes.test.ts",
+          "tests/integration/ledger.routes.test.ts"
+        ],
+        "test_scenarios": [
+          "Full authentication flow (login, refresh, logout)",
+          "CRUD operations with authorization checks",
+          "Error handling for invalid inputs",
+          "Rate limiting behavior",
+          "Pagination and filtering"
+        ]
+      }
+    ],
+
+    "test_infrastructure": {
+      "framework": "Vitest",
+      "coverage_tool": "c8 (built into Vitest)",
+      "mocking": "Vitest mocks + Prisma mock utilities",
+      "test_database": "In-memory SQLite or Test PostgreSQL container",
+      "setup_files": [
+        "vitest.config.ts (already exists)",
+        "tests/setup.ts (test environment setup)",
+        "tests/helpers/prisma-mock.ts (already exists)",
+        "tests/helpers/test-server.ts (Fastify test server)"
+      ]
+    }
+  },
+
+  "frontend_testing": {
+    "framework": "Vitest + React Testing Library",
+    "current_coverage": "0%",
+    "target_coverage": "80%",
+    "status": "NOT_STARTED",
+
+    "test_pyramid": {
+      "unit_tests": {
+        "target": "60 tests",
+        "coverage_target": "90%",
+        "focus": "Components, utilities, API clients",
+        "estimated_effort": "1 week"
+      },
+      "integration_tests": {
+        "target": "40 tests",
+        "coverage_target": "70%",
+        "focus": "Page interactions, form submissions, API integration",
+        "estimated_effort": "1 week"
+      },
+      "e2e_tests": {
+        "target": "20 tests",
+        "coverage_target": "Critical user flows",
+        "focus": "Full application flows (login → action → logout)",
+        "estimated_effort": "3 days"
+      }
+    },
+
+    "setup_steps": [
+      {
+        "step": 1,
+        "task": "Install testing dependencies",
+        "commands": [
+          "cd apps/admin",
+          "npm install -D vitest @vitest/ui @testing-library/react @testing-library/jest-dom @testing-library/user-event jsdom"
+        ]
+      },
+      {
+        "step": 2,
+        "task": "Create vitest config",
+        "file": "apps/admin/vitest.config.ts",
+        "content_template": "Next.js + Vitest + RTL configuration"
+      },
+      {
+        "step": 3,
+        "task": "Create test setup file",
+        "file": "apps/admin/tests/setup.ts",
+        "content": "Import @testing-library/jest-dom, setup MSW for API mocking"
+      },
+      {
+        "step": 4,
+        "task": "Add test scripts to package.json",
+        "scripts": {
+          "test": "vitest",
+          "test:ui": "vitest --ui",
+          "test:coverage": "vitest --coverage"
+        }
+      }
+    ],
+
+    "component_tests": [
+      {
+        "category": "UI Components (shadcn/ui wrappers)",
+        "components": [
+          "BalanceCard",
+          "RewardCard",
+          "TransactionRow",
+          "RedemptionCard",
+          "UserTable",
+          "PartnerTable"
+        ],
+        "estimated_tests": 15,
+        "test_scenarios": [
+          "Renders with correct props",
+          "Displays loading state",
+          "Handles click events",
+          "Shows error states"
+        ]
+      },
+      {
+        "category": "Dialog Components",
+        "components": [
+          "CreateUserDialog",
+          "EditUserDialog",
+          "CreatePartnerDialog",
+          "EditPartnerDialog",
+          "CreateRewardDialog",
+          "EditRewardDialog",
+          "RedemptionDialog"
+        ],
+        "estimated_tests": 21,
+        "test_scenarios": [
+          "Opens/closes dialog",
+          "Form validation works",
+          "Submits with valid data",
+          "Shows validation errors",
+          "Handles API errors"
+        ]
+      },
+      {
+        "category": "Form Components",
+        "components": [
+          "LoginForm",
+          "UserForm",
+          "PartnerForm",
+          "RewardForm"
+        ],
+        "estimated_tests": 12,
+        "test_scenarios": [
+          "Validates required fields",
+          "Validates email format",
+          "Validates CPF format",
+          "Shows error messages",
+          "Calls onSubmit with form data"
+        ]
+      }
+    ],
+
+    "page_tests": [
+      {
+        "category": "Authentication Pages",
+        "pages": [
+          "Login",
+          "Register (if exists)"
+        ],
+        "estimated_tests": 8,
+        "test_scenarios": [
+          "Renders login form",
+          "Validates credentials",
+          "Redirects on successful login",
+          "Shows error on failed login",
+          "Redirects authenticated users to dashboard"
+        ]
+      },
+      {
+        "category": "Admin Pages",
+        "pages": [
+          "Dashboard",
+          "Users List",
+          "Partners List",
+          "Rewards List",
+          "Redemptions Management",
+          "Points Management",
+          "Import/Export",
+          "Reports"
+        ],
+        "estimated_tests": 24,
+        "test_scenarios": [
+          "Renders page layout",
+          "Fetches and displays data",
+          "Handles search/filter",
+          "Handles pagination",
+          "Opens create/edit dialogs",
+          "Handles delete actions"
+        ]
+      },
+      {
+        "category": "Member Pages",
+        "pages": [
+          "Member Dashboard",
+          "Catalog",
+          "Transaction History",
+          "Profile"
+        ],
+        "estimated_tests": 12,
+        "test_scenarios": [
+          "Displays user balance",
+          "Displays rewards catalog",
+          "Handles reward redemption",
+          "Displays transaction history",
+          "Handles profile update"
+        ]
+      }
+    ],
+
+    "api_client_tests": [
+      {
+        "clients": [
+          "authApi",
+          "usersApi",
+          "partnersApi",
+          "rewardsApi",
+          "redemptionsApi",
+          "ledgerApi"
+        ],
+        "estimated_tests": 18,
+        "test_scenarios": [
+          "Calls correct endpoint",
+          "Includes auth token",
+          "Handles 200 response",
+          "Handles 401 (triggers logout)",
+          "Handles 400 (validation errors)",
+          "Handles 500 (server errors)"
+        ]
+      }
+    ],
+
+    "e2e_tests": {
+      "framework": "Playwright",
+      "estimated_tests": 20,
+      "critical_flows": [
+        {
+          "flow": "Admin Login → Create User → Logout",
+          "steps": 5,
+          "priority": "P0"
+        },
+        {
+          "flow": "Admin Login → Create Partner → Create Reward → Logout",
+          "steps": 7,
+          "priority": "P0"
+        },
+        {
+          "flow": "Admin Login → Import Users → Verify Import → Logout",
+          "steps": 6,
+          "priority": "P1"
+        },
+        {
+          "flow": "Admin Login → Approve Redemption → Dispatch → Logout",
+          "steps": 6,
+          "priority": "P0"
+        },
+        {
+          "flow": "Member Login → Browse Catalog → Redeem Reward → Logout",
+          "steps": 6,
+          "priority": "P0"
+        }
+      ],
+      "setup": {
+        "install": "npm install -D @playwright/test",
+        "init": "npx playwright install",
+        "config": "playwright.config.ts"
+      }
+    }
+  },
+
+  "mobile_testing": {
+    "framework": "Jest + React Native Testing Library",
+    "current_coverage": "0%",
+    "target_coverage": "80%",
+    "status": "NOT_STARTED",
+
+    "test_pyramid": {
+      "unit_tests": {
+        "target": "50 tests",
+        "coverage_target": "90%",
+        "focus": "Components, hooks, utilities, API clients",
+        "estimated_effort": "1 week"
+      },
+      "integration_tests": {
+        "target": "35 tests",
+        "coverage_target": "70%",
+        "focus": "Screen interactions, navigation, API integration",
+        "estimated_effort": "1 week"
+      },
+      "e2e_tests": {
+        "target": "15 tests",
+        "coverage_target": "Critical user flows",
+        "focus": "Full app flows (login → redeem → logout)",
+        "estimated_effort": "1 week (optional Phase 2)"
+      }
+    },
+
+    "setup_steps": [
+      {
+        "step": 1,
+        "task": "Install testing dependencies",
+        "commands": [
+          "cd apps/mobile",
+          "npm install -D jest @testing-library/react-native @testing-library/jest-native @testing-library/react-hooks"
+        ]
+      },
+      {
+        "step": 2,
+        "task": "Create jest config",
+        "file": "apps/mobile/jest.config.js",
+        "content_template": "Expo + Jest + RNTL configuration"
+      },
+      {
+        "step": 3,
+        "task": "Create test setup file",
+        "file": "apps/mobile/tests/setup.ts",
+        "content": "Import @testing-library/jest-native, setup mocks"
+      },
+      {
+        "step": 4,
+        "task": "Add test scripts to package.json",
+        "scripts": {
+          "test": "jest",
+          "test:watch": "jest --watch",
+          "test:coverage": "jest --coverage"
+        }
+      }
+    ],
+
+    "component_tests": [
+      {
+        "category": "Core Components",
+        "components": [
+          "BalanceCard",
+          "RewardCard",
+          "TransactionRow",
+          "RedemptionCard"
+        ],
+        "estimated_tests": 12,
+        "test_scenarios": [
+          "Renders with correct props",
+          "Displays data correctly",
+          "Handles press events",
+          "Shows loading state"
+        ]
+      },
+      {
+        "category": "Form Components",
+        "components": [
+          "LoginForm",
+          "RegisterForm",
+          "ProfileForm",
+          "PasswordForm"
+        ],
+        "estimated_tests": 12,
+        "test_scenarios": [
+          "Validates input",
+          "Shows error messages",
+          "Submits with valid data",
+          "Disables submit when invalid"
+        ]
+      }
+    ],
+
+    "screen_tests": [
+      {
+        "category": "Auth Screens",
+        "screens": [
+          "Login",
+          "Register"
+        ],
+        "estimated_tests": 8,
+        "test_scenarios": [
+          "Renders form",
+          "Validates credentials",
+          "Calls login API",
+          "Navigates on success",
+          "Shows error on failure"
+        ]
+      },
+      {
+        "category": "Main Screens",
+        "screens": [
+          "Home/Dashboard",
+          "Catalog",
+          "RewardDetail",
+          "Redemptions",
+          "History",
+          "Profile"
+        ],
+        "estimated_tests": 18,
+        "test_scenarios": [
+          "Fetches data on mount",
+          "Displays data correctly",
+          "Handles refresh",
+          "Handles navigation",
+          "Shows empty state"
+        ]
+      }
+    ],
+
+    "navigation_tests": [
+      {
+        "category": "Tab Navigation",
+        "estimated_tests": 5,
+        "test_scenarios": [
+          "Switches between tabs",
+          "Maintains tab state",
+          "Shows correct tab indicator"
+        ]
+      },
+      {
+        "category": "Stack Navigation",
+        "estimated_tests": 5,
+        "test_scenarios": [
+          "Navigates to detail screens",
+          "Handles back navigation",
+          "Passes params correctly"
+        ]
+      }
+    ],
+
+    "api_client_tests": [
+      {
+        "clients": [
+          "authApi",
+          "usersApi",
+          "rewardsApi",
+          "ledgerApi",
+          "redemptionsApi"
+        ],
+        "estimated_tests": 15,
+        "test_scenarios": [
+          "Calls correct endpoint with params",
+          "Includes auth token from AsyncStorage",
+          "Handles successful response",
+          "Handles error response",
+          "Refreshes token on 401"
+        ]
+      }
+    ],
+
+    "e2e_tests": {
+      "framework": "Detox (optional Phase 2)",
+      "estimated_tests": 15,
+      "critical_flows": [
+        {
+          "flow": "Login → View Dashboard → Logout",
+          "steps": 4,
+          "priority": "P0"
+        },
+        {
+          "flow": "Login → Browse Catalog → View Reward → Back",
+          "steps": 5,
+          "priority": "P1"
+        },
+        {
+          "flow": "Login → Redeem Reward → Confirm → Success",
+          "steps": 6,
+          "priority": "P0"
+        },
+        {
+          "flow": "Login → View History → Back",
+          "steps": 4,
+          "priority": "P1"
+        },
+        {
+          "flow": "Login → Edit Profile → Save → Back",
+          "steps": 6,
+          "priority": "P1"
+        }
+      ],
+      "setup": {
+        "install": "npm install -D detox detox-expo-helpers",
+        "init": "npx detox init",
+        "config": ".detoxrc.json"
+      },
+      "note": "E2E tests are optional for Phase 1. Focus on unit and integration tests first."
+    }
+  },
+
+  "test_data_strategy": {
+    "backend": {
+      "approach": "In-memory test database or mocked Prisma client",
+      "fixtures": [
+        "Test users (admin, member, partner)",
+        "Test partners (2-3 partners)",
+        "Test rewards (5-10 rewards)",
+        "Test redemptions (various statuses)",
+        "Test ledger entries"
+      ],
+      "location": "apps/api/tests/fixtures/"
+    },
+    "frontend": {
+      "approach": "MSW (Mock Service Worker) for API mocking",
+      "fixtures": [
+        "Mock API responses for all endpoints",
+        "Mock auth tokens",
+        "Mock user data"
+      ],
+      "location": "apps/admin/tests/mocks/"
+    },
+    "mobile": {
+      "approach": "Jest mocks for API clients",
+      "fixtures": [
+        "Mock AsyncStorage data",
+        "Mock API responses",
+        "Mock navigation"
+      ],
+      "location": "apps/mobile/tests/mocks/"
+    }
+  },
+
+  "ci_integration": {
+    "github_actions_workflow": {
+      "name": "Test Suite",
+      "triggers": ["push", "pull_request"],
+      "jobs": [
+        {
+          "name": "Backend Tests",
+          "steps": [
+            "Checkout code",
+            "Setup Node.js 22",
+            "Install dependencies",
+            "Run backend tests with coverage",
+            "Upload coverage to Codecov"
+          ]
+        },
+        {
+          "name": "Frontend Tests",
+          "steps": [
+            "Checkout code",
+            "Setup Node.js 22",
+            "Install dependencies",
+            "Run frontend tests with coverage",
+            "Upload coverage to Codecov"
+          ]
+        },
+        {
+          "name": "Mobile Tests",
+          "steps": [
+            "Checkout code",
+            "Setup Node.js 22",
+            "Install dependencies",
+            "Run mobile tests with coverage",
+            "Upload coverage to Codecov"
+          ]
+        }
+      ],
+      "coverage_threshold": {
+        "backend": "95%",
+        "frontend": "80%",
+        "mobile": "80%",
+        "overall": "85%"
+      }
+    }
+  },
+
+  "quality_gates": [
+    {
+      "gate": "All tests must pass",
+      "enforcement": "CI blocks PR merge if tests fail"
+    },
+    {
+      "gate": "Coverage >= 80% for new code",
+      "enforcement": "CI warns if coverage drops"
+    },
+    {
+      "gate": "No console.error or console.warn in tests",
+      "enforcement": "Tests fail on console errors"
+    },
+    {
+      "gate": "E2E tests for critical flows",
+      "enforcement": "Manual verification required before production deploy"
+    }
+  ],
+
+  "execution_timeline": {
+    "week_1": {
+      "focus": "Backend + Frontend Setup",
+      "tasks": [
+        "Fix 25 failing backend tests (refactor RedemptionService)",
+        "Setup frontend testing infrastructure (Vitest + RTL)",
+        "Write 30 frontend component tests",
+        "Write 10 frontend API client tests"
+      ],
+      "target_coverage": {
+        "backend": "95%",
+        "frontend": "40%"
+      }
+    },
+    "week_2": {
+      "focus": "Frontend Tests + Mobile Setup",
+      "tasks": [
+        "Write 30 more frontend component tests",
+        "Write 20 frontend page tests",
+        "Setup mobile testing infrastructure (Jest + RNTL)",
+        "Write 25 mobile component tests"
+      ],
+      "target_coverage": {
+        "backend": "95%",
+        "frontend": "70%",
+        "mobile": "40%"
+      }
+    },
+    "week_3": {
+      "focus": "Mobile Tests + E2E",
+      "tasks": [
+        "Write 25 more mobile screen tests",
+        "Write 10 mobile API client tests",
+        "Setup Playwright for frontend E2E",
+        "Write 10 critical E2E tests"
+      ],
+      "target_coverage": {
+        "backend": "95%",
+        "frontend": "80%",
+        "mobile": "80%"
+      }
+    },
+    "week_4": {
+      "focus": "Integration + CI",
+      "tasks": [
+        "Write backend integration tests",
+        "Write frontend integration tests",
+        "Setup GitHub Actions CI",
+        "Configure coverage reporting",
+        "Final test review and cleanup"
+      ],
+      "target_coverage": {
+        "backend": "95%",
+        "frontend": "80%",
+        "mobile": "80%",
+        "overall": "85%"
+      }
+    }
+  },
+
+  "success_metrics": {
+    "quantitative": [
+      ">=95% backend coverage",
+      ">=80% frontend coverage",
+      ">=80% mobile coverage",
+      ">=85% overall coverage",
+      "0 failing tests",
+      "All critical flows have E2E tests"
+    ],
+    "qualitative": [
+      "Tests run fast (<5 min for full suite)",
+      "Tests are maintainable and readable",
+      "Tests catch real bugs",
+      "CI provides quick feedback (<10 min)",
+      "Developers trust the test suite"
+    ]
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "reviewed_at":"2025-11-01T08:34:55-03:00",
+  "unit_tests":{"worker":"review-tests-unit","status":"running","details":"Initializing unit test review; preparing environment.","log":".agents/logs/review-tests-unit.log","updated_at":"2025-11-01T08:32:34-03:00"},
+  "e2e_tests":{"agent":"review-tests-e2e","status":"running","pid":31090,"log":".agents/logs/review-tests-e2e.log","timeout_ms":1200000,"last_updated":"2025-11-01T08:34:44-03:00","updates":[{"timestamp":"2025-11-01T08:32:25-03:00","action":"initialized","notes":"Preparing to verify dependencies before running Playwright tests."},{"timestamp":"2025-11-01T08:33:52-03:00","action":"dependency-check","notes":"npx playwright install failed (EAI_AGAIN). Assuming browsers already present due to offline environment."},{"timestamp":"2025-11-01T08:34:07-03:00","action":"run-command","command":"npm run test:e2e","notes":"Starting headless Playwright suite."},{"timestamp":"2025-11-01T08:34:44-03:00","action":"run-command-result","command":"npm run test:e2e","notes":"Command failed: Missing script \"test:e2e\" in package.json. No Playwright suite available."}]},
+  "coverage":{"agent":"review-tests-coverage","status":"running","pid":31238,"log":".agents/logs/review-tests-coverage.log","timeout_ms":600000,"last_updated":"2025-11-01T08:32:08-03:00"}
+}

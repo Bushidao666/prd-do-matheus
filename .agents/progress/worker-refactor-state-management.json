@@ -1,0 +1,11 @@
+{
+  "agent": "worker-refactor-state-management",
+  "status": "running",
+  "pid": 36226,
+  "log_file": ".agents/logs/worker-refactor-state-management.log",
+  "prompt_file": "prompts/workers/mobile-refactor-state-management.md",
+  "args": "-y --model gemini-1.5-flash",
+  "timeout_ms": 3600000,
+  "started_at": "2025-11-01T23:44:18-03:00",
+  "last_updated": "2025-11-01T23:44:18-03:00"
+}
